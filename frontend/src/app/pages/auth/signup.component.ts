@@ -21,6 +21,7 @@ import {
 } from '../../core/utils/contact-validation';
 import { AnimatedButtonComponent } from '../../shared/components/animated-button/animated-button.component';
 import { SelectComponent, SelectOption, selectOptions } from '../../shared/components/select/select.component';
+import { PAYMENTS_ENABLED } from '../../core/utils/billing';
 import { WhishPayInstructionsComponent } from '../../shared/components/whish-pay-instructions/whish-pay-instructions.component';
 import {
   PREMIUM_FILE_LIMIT,
@@ -84,6 +85,8 @@ export class SignupComponent implements OnInit {
   private countryService = inject(CountryService);
   private destroyRef = inject(DestroyRef);
 
+  /** Payments are off for now — signup is free and everyone gets Premium. */
+  readonly paymentsEnabled = PAYMENTS_ENABLED;
   categories = signal<Category[]>([]);
   countries = signal<Country[]>([]);
   submitted = signal(false);
@@ -117,7 +120,7 @@ export class SignupComponent implements OnInit {
     email: '',
     password: '',
     categorySlugs: [],
-    membership: 'basic',
+    membership: PAYMENTS_ENABLED ? 'basic' : 'premium',
     country: '',
     city: '',
     bio: '',
@@ -194,7 +197,9 @@ export class SignupComponent implements OnInit {
     });
 
     const plan = (this.route.snapshot.queryParamMap.get('plan') || '').toLowerCase();
-    if (plan === 'premium' || plan === 'basic') {
+    if (!PAYMENTS_ENABLED) {
+      this.talent.membership = 'premium';
+    } else if (plan === 'premium' || plan === 'basic') {
       this.talent.membership = plan as Membership;
     } else if (plan === 'free' || plan === 'normal') {
       this.talent.membership = 'basic';

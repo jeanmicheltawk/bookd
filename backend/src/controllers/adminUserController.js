@@ -6,6 +6,8 @@ const { notify } = require('../utils/notify');
 const {
   isPaidPlan,
   isComplimentary,
+  isComplimentaryRecord,
+  paymentsEnabled,
   withSubscription,
   startPaidPeriod,
   clearPaidPeriod,
@@ -333,8 +335,14 @@ async function updateUser(req, res, next) {
         await query(`UPDATE profiles SET is_public = TRUE, updated_at = NOW() WHERE user_id = $1`, [id]);
       }
     } else if (existing.rows[0].role === 'member' && nextComplimentary) {
-      await clearPaidPeriod(id);
-      await closeOpenPayments(id);
+      // Free mode makes every member complimentary, but keep paid dates/invoices on file
+      // so they are still there when payments are switched back on.
+      const reallyComplimentary = paymentsEnabled()
+        || isComplimentaryRecord({ ...existing.rows[0], membership: nextMembership });
+      if (reallyComplimentary) {
+        await clearPaidPeriod(id);
+        await closeOpenPayments(id);
+      }
       if (willBeApproved) {
         await query(`UPDATE profiles SET is_public = TRUE, updated_at = NOW() WHERE user_id = $1`, [id]);
       }
@@ -348,7 +356,9 @@ async function updateUser(req, res, next) {
         [id]
       );
       if (existing.rows[0].approval_status !== 'approved' && existing.rows[0].role === 'member') {
-        const liveMessage = isComplimentary({ ...existing.rows[0], membership: nextMembership })
+        const liveMessage = !paymentsEnabled()
+          ? 'Your BOOK\'D HAUS application was approved. Your profile is now live — no payment is required.'
+          : isComplimentary({ ...existing.rows[0], membership: nextMembership })
           ? 'Your BOOK\'D HAUS application was approved. Your profile is live, and it is complimentary — no payment is required.'
           : 'Your BOOK\'D HAUS application was approved. Your 7-day free trial has started — the full period is 1 month + 7 days from today. Your profile is now public.';
         const note = String(approvalNote || '').trim();

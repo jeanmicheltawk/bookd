@@ -54,6 +54,16 @@ module.exports = {
     email: process.env.ADMIN_EMAIL || 'admin@bookd.com',
     password: process.env.ADMIN_PASSWORD || 'bookdadmin',
   },
+  /**
+   * Billing switch. Payments are OFF for now: every creator signs up for free,
+   * gets the Premium plan, and goes live once an admin approves the profile.
+   * To bring payments back, set PAYMENTS_ENABLED=true on the server AND set
+   * PAYMENTS_ENABLED = true in frontend/src/app/core/utils/billing.ts.
+   * All the Whish Pay / subscription code is kept untouched behind this flag.
+   */
+  payments: {
+    enabled: String(process.env.PAYMENTS_ENABLED || '').trim().toLowerCase() === 'true',
+  },
   appUrl,
   emailAppUrl,
   apiPublicUrl: stripSlash(

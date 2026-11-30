@@ -3,7 +3,11 @@
     <div>
       <span class="eyebrow">FIRST LOGIN</span>
       <h1 class="display-lg">GET <span class="text-gradient">STARTED</span></h1>
-      <p class="stepper-lead">Add your profile photo, then your portfolio, then pay. A profile photo is mandatory.</p>
+      @if (auth.isComplimentary()) {
+        <p class="stepper-lead">Add your profile photo, then your portfolio. A profile photo is mandatory. Signing up is free — no payment needed.</p>
+      } @else {
+        <p class="stepper-lead">Add your profile photo, then your portfolio, then pay. A profile photo is mandatory.</p>
+      }
     </div>
   </div>
 

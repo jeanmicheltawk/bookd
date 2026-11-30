@@ -1,5 +1,11 @@
 const { query } = require('../config/db');
-const { expireOverdueSubscriptions } = require('../utils/subscription');
+const { expireOverdueSubscriptions, paymentsEnabled } = require('../utils/subscription');
+
+// Premium members are listed first while payments are on. In free mode everyone is Premium,
+// so the order is a plain shuffle (and nobody is singled out as "Featured").
+function premiumFirstSql() {
+  return paymentsEnabled() ? "CASE WHEN u.membership = 'premium' THEN 0 ELSE 1 END," : '';
+}
 const { parsePageLimit, paginationMeta } = require('../utils/pagination');
 const { trackEvent } = require('../utils/analytics');
 const { getCategoriesForProfiles, attachCategories } = require('../utils/profileCategories');
@@ -101,7 +107,7 @@ async function searchProfiles(req, res, next) {
               p.availability, p.custom_url, u.membership, u.is_verified,
               c.slug AS category_slug, c.name AS category_name
        ${fromWhere}
-       ORDER BY CASE WHEN u.membership = 'premium' THEN 0 ELSE 1 END,
+       ORDER BY ${premiumFirstSql()}
                 md5(p.id::text || $${seedIdx}),
                 p.id
        LIMIT $${seedIdx + 1} OFFSET $${seedIdx + 2}`,
@@ -143,7 +149,7 @@ async function getSpotlight(req, res, next) {
               CASE
                 WHEN u.is_verified THEN 'Verified Members'
                 WHEN u.created_at > NOW() - INTERVAL '30 days' THEN 'New Members'
-                WHEN u.membership = 'premium' THEN 'Featured Artists'
+                ${paymentsEnabled() ? "WHEN u.membership = 'premium' THEN 'Featured Artists'" : ''}
                 ELSE 'Rising Creatives'
               END AS spotlight_label
        FROM profiles p
@@ -158,7 +164,7 @@ async function getSpotlight(req, res, next) {
            JOIN categories sc ON sc.id = pc.category_id
            WHERE pc.profile_id = p.id AND sc.is_searchable = TRUE
          )
-       ORDER BY CASE WHEN u.membership = 'premium' THEN 0 ELSE 1 END, RANDOM()
+       ORDER BY ${premiumFirstSql()} RANDOM()
        LIMIT 16`
     );
     const categoriesByProfile = await getCategoriesForProfiles(

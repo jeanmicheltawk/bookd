@@ -5,7 +5,7 @@ const { body, validationResult } = require('express-validator');
 const config = require('../config');
 const { query } = require('../config/db');
 const { emailAdmin, emailUser } = require('../utils/mailer');
-const { expireOverdueSubscriptions, withSubscription, isPaidPlan } = require('../utils/subscription');
+const { expireOverdueSubscriptions, withSubscription, isPaidPlan, paymentsEnabled } = require('../utils/subscription');
 const { ensureOpenPayment, instructionsFor } = require('../utils/payment');
 const { syncProfileCustomUrl } = require('../utils/profileUrl');
 const {
@@ -171,7 +171,10 @@ async function register(req, res, next) {
 
     const membership = userRole === 'brand'
       ? 'free'
-      : (PUBLIC_TALENT_MEMBERSHIPS.includes(requestedMembership) ? requestedMembership : 'basic');
+      // Free mode: every creator gets Premium for free (plan picker is hidden on the site).
+      : !paymentsEnabled()
+        ? 'premium'
+        : (PUBLIC_TALENT_MEMBERSHIPS.includes(requestedMembership) ? requestedMembership : 'basic');
     const approvalStatus = userRole === 'brand' ? 'approved' : 'pending';
 
     if (userRole === 'brand') {
@@ -279,7 +282,8 @@ async function register(req, res, next) {
       });
     }
 
-    const paymentRow = isPaidPlan(membership) ? await ensureOpenPayment(user) : null;
+    const paymentsOn = paymentsEnabled();
+    const paymentRow = paymentsOn && isPaidPlan(membership) ? await ensureOpenPayment(user) : null;
     const payment = paymentRow ? instructionsFor(user, paymentRow) : null;
 
     void emailAdmin(
@@ -298,10 +302,20 @@ async function register(req, res, next) {
     );
     const welcomeName = professionalName || fullName;
     const welcomeAmount = Number(paymentRow?.amount);
+    // Free mode welcome email (no payment step). The paid version below is kept for when payments return.
+    const freeWelcome = [
+      `Welcome to BOOK'D HAUS, ${welcomeName}.`,
+      '',
+      'Signing up is free — no payment needed.',
+      'The first time you log in, follow the steps in order: add a profile photo, then fill your portfolio.',
+      'A profile photo is mandatory. Your portfolio and photo stay private until you are accepted.',
+      '',
+      'Once your portfolio is filled and your profile photo is added, we review your profile. When it is approved, your profile appears on the home page.',
+    ];
     void emailUser(
       user.id,
       'Welcome to BOOK\'D HAUS',
-      [
+      paymentsOn ? [
         `Welcome to BOOK'D HAUS, ${welcomeName}.`,
         '',
         'The first time you log in, follow the steps in order: add a profile photo, fill your portfolio, then pay.',
@@ -314,7 +328,7 @@ async function register(req, res, next) {
         'After your portfolio is filled, your profile photo is added, and you pay, we review your profile. When it is approved, your profile appears on the home page.',
         '',
         'If your profile is rejected, you will receive a refund.',
-      ].filter((line) => line != null).join('\n'),
+      ].filter((line) => line != null).join('\n') : freeWelcome.join('\n'),
       '/dashboard',
       'Open your dashboard'
     );

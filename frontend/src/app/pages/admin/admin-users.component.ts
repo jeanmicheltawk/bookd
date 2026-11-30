@@ -23,6 +23,7 @@ import { SelectComponent, SelectOption, selectOptions } from '../../shared/compo
 import { toGenderValue } from '../../core/utils/gender';
 import { subscriptionStatusLabel, membershipLabel, isComplimentaryMember } from '../../core/utils/subscription';
 import { profileRouterLink } from '../../core/utils/profile-url';
+import { PAYMENTS_ENABLED } from '../../core/utils/billing';
 
 interface EditForm {
   email: string;
@@ -76,21 +77,37 @@ export class AdminUsersComponent implements OnInit {
   editCategorySlugs = signal<string[]>([]);
   editForm: EditForm = this.emptyEditForm();
 
-  statusFilters: Array<{ id: ApprovalStatus | 'all' | 'paid_pending'; label: string }> = [
-    { id: 'paid_pending', label: 'paid · pending review' },
-    { id: 'pending', label: 'not paid · pending' },
-    { id: 'approved', label: 'approved' },
-    { id: 'rejected', label: 'rejected' },
-    { id: 'all', label: 'all' },
-  ];
+  /** Payments are off for now (core/utils/billing.ts) — free signup, admin approval only. */
+  readonly paymentsEnabled = PAYMENTS_ENABLED;
+
+  statusFilters: Array<{ id: ApprovalStatus | 'all' | 'paid_pending'; label: string }> = PAYMENTS_ENABLED
+    ? [
+        { id: 'paid_pending', label: 'paid · pending review' },
+        { id: 'pending', label: 'not paid · pending' },
+        { id: 'approved', label: 'approved' },
+        { id: 'rejected', label: 'rejected' },
+        { id: 'all', label: 'all' },
+      ]
+    : [
+        { id: 'pending', label: 'pending review' },
+        { id: 'approved', label: 'approved' },
+        { id: 'rejected', label: 'rejected' },
+        { id: 'all', label: 'all' },
+      ];
   emailPattern = EMAIL_FORMAT_PATTERN;
   phonePattern = PHONE_CHAR_PATTERN;
 
-  membershipOptions: SelectOption[] = [
-    { value: 'basic', label: 'Starter plan ($6.99)' },
-    { value: 'premium', label: 'Premium plan ($14.99)' },
-    { value: 'free', label: 'Complimentary (no payment)' },
-  ];
+  membershipOptions: SelectOption[] = PAYMENTS_ENABLED
+    ? [
+        { value: 'basic', label: 'Starter plan ($6.99)' },
+        { value: 'premium', label: 'Premium plan ($14.99)' },
+        { value: 'free', label: 'Complimentary (no payment)' },
+      ]
+    : [
+        { value: 'basic', label: 'Starter plan' },
+        { value: 'premium', label: 'Premium plan' },
+        { value: 'free', label: 'Complimentary' },
+      ];
 
   createPlanOptions: SelectOption[] = [
     { value: 'basic', label: 'Starter plan' },

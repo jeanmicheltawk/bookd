@@ -2,11 +2,19 @@
   <div class="auth-card animate-slide-up apply-success">
     <span class="eyebrow">APPLICATION RECEIVED</span>
     <h2 class="display-lg">UNDER <span class="text-gradient">REVIEW</span></h2>
-    <p class="auth-card__sub">
-      Thanks for applying to BOOK'D HAUS. The first time you log in, follow the steps: profile photo, then portfolio, then payment.
-      A profile photo is mandatory. An admin can accept or reject you after your portfolio and profile photo are in.
-      Also follow the steps below to pay by card. Your 7-day free trial starts when your profile is approved.
-    </p>
+    @if (paymentsEnabled) {
+      <p class="auth-card__sub">
+        Thanks for applying to BOOK'D HAUS. The first time you log in, follow the steps: profile photo, then portfolio, then payment.
+        A profile photo is mandatory. An admin can accept or reject you after your portfolio and profile photo are in.
+        Also follow the steps below to pay by card. Your 7-day free trial starts when your profile is approved.
+      </p>
+    } @else {
+      <p class="auth-card__sub">
+        Thanks for applying to BOOK'D HAUS — signing up is free. The first time you log in, follow the steps: profile photo, then portfolio.
+        A profile photo is mandatory. An admin can accept or reject you after your portfolio and profile photo are in.
+        Your profile goes live once it is approved.
+      </p>
+    }
     @if (payment(); as pay) {
       <app-whish-pay-instructions
         [amount]="pay.amount"
@@ -28,7 +36,11 @@
         Create a free brand / client account. No payment — just your details so talent can reach you.
       } @else {
         Apply as creative / talent. After you sign up, log in, fill your portfolio, and add a profile photo. A profile photo is mandatory, and an admin can accept or reject you after both are in.
-        You pay by card. Profiles go live only after approval.
+        @if (paymentsEnabled) {
+          You pay by card. Profiles go live only after approval.
+        } @else {
+          Signing up is free — no payment needed. Profiles go live only after approval.
+        }
       }
     </p>
 
@@ -231,18 +243,21 @@
               }
             </div>
           </div>
-          <div class="form-field">
-            <label>Membership Program *</label>
-            <app-select name="talentMembership" [(ngModel)]="talent.membership" required [options]="membershipSelectOptions" />
-          </div>
-          <button type="button" class="plan-compare-btn" (click)="openPlanCompare()">
-            See difference between Premium and Starter
-          </button>
-          <p class="pay-note">
-            You pay {{ selectedPlanAmount() | currency:'USD':'symbol':'1.2-2' }}
-            <strong>by card</strong>.
-            After you apply, log in and tap Pay by card. Your 7-day free trial starts when your profile is approved.
-          </p>
+          <!-- Plan picker + price are hidden while payments are off (see core/utils/billing.ts). -->
+          @if (paymentsEnabled) {
+            <div class="form-field">
+              <label>Membership Program *</label>
+              <app-select name="talentMembership" [(ngModel)]="talent.membership" required [options]="membershipSelectOptions" />
+            </div>
+            <button type="button" class="plan-compare-btn" (click)="openPlanCompare()">
+              See difference between Premium and Starter
+            </button>
+            <p class="pay-note">
+              You pay {{ selectedPlanAmount() | currency:'USD':'symbol':'1.2-2' }}
+              <strong>by card</strong>.
+              After you apply, log in and tap Pay by card. Your 7-day free trial starts when your profile is approved.
+            </p>
+          }
           <div class="form-field">
             <label>Country *</label>
             <app-select name="talentCountry" [(ngModel)]="talent.country" required placeholder="Select country" [options]="countryOptions()" />

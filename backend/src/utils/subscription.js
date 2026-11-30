@@ -1,6 +1,22 @@
 const { query } = require('../config/db');
 const { notify } = require('./notify');
 const { emailAdmin, dashboardUrl, cta } = require('./mailer');
+const config = require('../config');
+
+/**
+ * FREE MODE (payments switched off — see config.payments.enabled).
+ * While payments are off, every member is treated as complimentary on the Premium plan:
+ * no card payment, no trial, no expiry. Admin approval is still required to go public.
+ * The paid logic below is kept as-is so payments can be switched back on later.
+ */
+function paymentsEnabled() {
+  return !!config.payments?.enabled;
+}
+
+function isFreeModeMember(user) {
+  if (paymentsEnabled() || !user) return false;
+  return !user.role || user.role === 'member';
+}
 
 const PAID_MEMBERSHIPS = ['basic', 'premium'];
 const TRIAL_DAYS = 7;
@@ -17,6 +33,13 @@ function isComplimentaryPlan(membership) {
 }
 
 function isComplimentary(user) {
+  if (!user) return false;
+  if (isFreeModeMember(user)) return true;
+  return isComplimentaryRecord(user);
+}
+
+/** Complimentary as stored on the account (admin-granted), ignoring free mode. */
+function isComplimentaryRecord(user) {
   if (!user) return false;
   const flag = user.is_complimentary;
   if (flag === true || flag === 't' || flag === 'true' || flag === 1 || flag === '1') return true;
@@ -61,6 +84,9 @@ function isPaidActive(user) {
 }
 
 function effectiveMembership(user) {
+  if (isFreeModeMember(user)) {
+    return user.approval_status && user.approval_status !== 'approved' ? 'free' : 'premium';
+  }
   return isPaidActive(user) ? user.membership : 'free';
 }
 
@@ -93,6 +119,27 @@ function isPaymentDue(user) {
 
 function withSubscription(user) {
   if (!user) return user;
+  if (isFreeModeMember(user)) {
+    const approved = !user.approval_status || user.approval_status === 'approved';
+    return {
+      ...user,
+      is_complimentary: true,
+      effective_membership: approved ? 'premium' : 'free',
+      subscription: {
+        plan: 'premium',
+        plan_label: planLabel('premium'),
+        status: approved ? 'complimentary' : 'none',
+        started_at: null,
+        trial_ends_at: null,
+        ends_at: null,
+        days_remaining: null,
+        in_trial: false,
+        can_end: false,
+        needs_reminder: false,
+        payment_due: false,
+      },
+    };
+  }
   if (user.approval_status && user.approval_status !== 'approved') {
     return {
       ...user,
@@ -189,6 +236,7 @@ async function hidePublicProfile(userId) {
 }
 
 async function sendDuePaymentReminders() {
+  if (!paymentsEnabled()) return [];
   const result = await query(
     `UPDATE users
      SET membership_reminder_sent_at = NOW(), updated_at = NOW()
@@ -220,6 +268,8 @@ async function sendDuePaymentReminders() {
 }
 
 async function expireOverdueSubscriptions() {
+  // Free mode: nothing expires and nobody is asked to pay.
+  if (!paymentsEnabled()) return [];
   await sendDuePaymentReminders();
   const result = await query(
     `UPDATE profiles p
@@ -466,6 +516,8 @@ async function loadUserSubscription(userId) {
 }
 
 module.exports = {
+  paymentsEnabled,
+  isFreeModeMember,
   PAID_MEMBERSHIPS,
   TRIAL_DAYS,
   PAYMENT_REMINDER_DAYS,
@@ -474,6 +526,7 @@ module.exports = {
   isPaidPlan,
   isComplimentaryPlan,
   isComplimentary,
+  isComplimentaryRecord,
   isPaidActive,
   planLabel,
   effectiveMembership,

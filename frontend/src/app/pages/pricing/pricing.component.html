@@ -2,21 +2,27 @@
   <div class="container text-center">
     <span class="eyebrow">MEMBERSHIP</span>
     <h1 class="display-xl">PICK YOUR <span class="text-gradient">POWER LEVEL</span></h1>
-    <p class="pricing-hero__sub">Every plan includes a 7-day free trial. Your first period is 1 month + 7 days. Pay by card. Cancel anytime.</p>
+    @if (paymentsEnabled) {
+      <p class="pricing-hero__sub">Every plan includes a 7-day free trial. Your first period is 1 month + 7 days. Pay by card. Cancel anytime.</p>
+    } @else {
+      <p class="pricing-hero__sub">Signing up is free — no payment needed. Every creator gets the Premium plan. Profiles go live after approval.</p>
+    }
   </div>
 </section>
 
 <section class="section plans">
-  <div class="container plans-grid">
+  <div class="container plans-grid" [class.plans-grid--single]="plans.length === 1">
     @for (plan of plans; track plan.name) {
       <div class="plan-card" [class.highlighted]="plan.highlighted">
-        @if (plan.highlighted) { <span class="plan-card__tag">MOST POPULAR</span> }
+        @if (plan.highlighted) { <span class="plan-card__tag">{{ paymentsEnabled ? 'MOST POPULAR' : 'FREE FOR NOW' }}</span> }
         <h3>{{ plan.name }}</h3>
         <div class="plan-card__price">
           <span class="amount">{{ plan.price }}</span>
           <span class="period">{{ plan.period }}</span>
         </div>
-        <p class="plan-card__trial">7-day free trial · first period 1 month + 7 days</p>
+        @if (paymentsEnabled) {
+          <p class="plan-card__trial">7-day free trial · first period 1 month + 7 days</p>
+        }
         <p class="plan-card__tagline">{{ plan.tagline }}</p>
         <ul class="plan-card__features">
           @for (f of plan.features; track f) {

@@ -151,7 +151,7 @@
   color: var(--sand);
 }
   &[data-status='expired'] { background: color-mix(in srgb, var(--rose) 16%, transparent); color: var(--rose); }
-  &[data-status='complimentary'] { background: var(--acid-lime); }
+  &[data-status='complimentary'] { background: var(--acid-lime); color: var(--ink-black, #09000f); }
 }
 
 .edit-btn, .view-btn, .approve-btn, .reject-btn, .delete-btn {

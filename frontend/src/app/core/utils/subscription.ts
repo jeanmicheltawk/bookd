@@ -1,4 +1,5 @@
 import { Membership, SubscriptionInfo, SubscriptionStatus } from '../models';
+import { PAYMENTS_ENABLED } from './billing';
 
 function asMembership(value?: string | null): Membership | null {
   if (value === 'premium' || value === 'basic' || value === 'free' || value === 'visitor') {
@@ -15,10 +16,13 @@ export function membershipFromSubscription(subscription?: SubscriptionInfo | nul
 }
 
 export function effectiveMembership(user?: {
+  role?: string;
   membership?: Membership | string;
   effective_membership?: Membership | string;
   subscription?: SubscriptionInfo | null;
 } | null): Membership {
+  // Free mode: every creator gets Premium (portfolio space etc.), even while pending review.
+  if (!PAYMENTS_ENABLED && user && (!user.role || user.role === 'member')) return 'premium';
   const fromSub = membershipFromSubscription(user?.subscription);
   if (fromSub) return fromSub;
   return asMembership(user?.effective_membership) || asMembership(user?.membership) || 'free';
@@ -31,7 +35,8 @@ export function membershipLabel(membership?: string | null): string {
   return membership || 'plan';
 }
 
-export function isComplimentaryMember(user?: { is_complimentary?: boolean; membership?: string | null } | null): boolean {
+export function isComplimentaryMember(user?: { role?: string; is_complimentary?: boolean; membership?: string | null } | null): boolean {
+  if (!PAYMENTS_ENABLED && user && (!user.role || user.role === 'member')) return true;
   return !!user?.is_complimentary || user?.membership === 'free';
 }
 

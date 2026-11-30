@@ -6,8 +6,13 @@
       <p class="admin-page__hint">
         Review applications, approve or reject creatives, verify profiles, and manage membership.
         Creators are asked to log in, fill their portfolio, and add a profile photo before you accept or reject them. A profile photo is mandatory.
-        Confirm the card payment first — then approve the profile to start the 7-day free trial (first period is 1 month + 7 days).
-        You can also add a free profile: pick Starter or Premium, and it goes live immediately with no payment and no approval. Client accounts live under Clients.
+        @if (paymentsEnabled) {
+          Confirm the card payment first — then approve the profile to start the 7-day free trial (first period is 1 month + 7 days).
+          You can also add a free profile: pick Starter or Premium, and it goes live immediately with no payment and no approval. Client accounts live under Clients.
+        } @else {
+          Signup is free right now — no payment needed. Every new creator is on the Premium plan. Approve a profile to make it public.
+          You can also add a profile yourself — it goes live immediately with no approval. Client accounts live under Clients.
+        }
       </p>
     </div>
   </div>
@@ -82,7 +87,7 @@
             }
             @if (u.role === 'member' && isComplimentary(u)) {
               <div class="sub-line">
-                <span class="sub-badge" data-status="complimentary">Complimentary — no payment</span>
+                <span class="sub-badge" data-status="complimentary">{{ paymentsEnabled ? 'Complimentary — no payment' : 'Free signup — no payment' }}</span>
               </div>
             } @else if (u.role === 'member') {
               <div class="sub-line">
@@ -116,7 +121,7 @@
             }
             <button type="button" class="edit-btn" (click)="openEdit(u)">Edit</button>
 
-            @if (u.approval_status === 'pending' && !isComplimentary(u)) {
+            @if (u.approval_status === 'pending' && (!paymentsEnabled || !isComplimentary(u))) {
               <button
                 type="button"
                 class="approve-btn"
@@ -129,7 +134,7 @@
                 <span class="pay-wait">Confirm card first</span>
               }
               <button type="button" class="reject-btn" [disabled]="savingId() === u.id" (click)="setApproval(u, 'rejected')">Reject</button>
-            } @else if (u.approval_status === 'rejected' && !isComplimentary(u)) {
+            } @else if (u.approval_status === 'rejected' && (!paymentsEnabled || !isComplimentary(u))) {
               <button
                 type="button"
                 class="approve-btn"
@@ -149,7 +154,7 @@
               <button type="button" class="chip-btn" [class.off]="!u.is_active" (click)="toggleActive(u)">
                 {{ u.is_active ? 'Active' : 'Suspended' }}
               </button>
-              @if (!isComplimentary(u)) {
+              @if (!paymentsEnabled || !isComplimentary(u)) {
                 <button type="button" class="reject-btn" [disabled]="savingId() === u.id" (click)="setApproval(u, 'rejected')">Reject</button>
               }
             }

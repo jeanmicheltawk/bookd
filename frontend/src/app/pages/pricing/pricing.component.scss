@@ -11,6 +11,14 @@
   align-items: stretch;
 
   @media (max-width: 900px) { grid-template-columns: 1fr; max-width: 460px; margin: 0 auto; }
+
+  // Free mode: a single plan card, centered.
+  &--single {
+    grid-template-columns: minmax(0, 460px);
+    justify-content: center;
+    // The tag would be clipped above the card; show it inside, above the plan name.
+    .plan-card__tag { position: static; transform: none; align-self: flex-start; margin-bottom: 16px; }
+  }
 }
 
 .plan-card {

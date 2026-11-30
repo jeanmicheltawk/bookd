@@ -11,6 +11,7 @@ import { Announcement, Category, HeroSlide } from '../../core/models';
 import { AnimatedButtonComponent } from '../../shared/components/animated-button/animated-button.component';
 import { ProfileCardComponent, ProfileCardData } from '../../shared/components/profile-card/profile-card.component';
 import { NewsTickerComponent } from '../../shared/components/news-ticker/news-ticker.component';
+import { PAYMENTS_ENABLED } from '../../core/utils/billing';
 
 const FALLBACK_SLIDES: HeroSlide[] = [
   { title: "BOOK AND GET BOOK'D", subtitle: 'The bold new home for creative talent & the brands who need them.' },
@@ -33,6 +34,7 @@ const VALUES = [
   styleUrl: './home.component.scss',
 })
 export class HomeComponent implements OnInit, OnDestroy {
+  readonly paymentsEnabled = PAYMENTS_ENABLED;
   private cms = inject(CmsService);
   private announcementService = inject(AnnouncementService);
   private categoryService = inject(CategoryService);

@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
 import { AuthResponse, Membership, User, WhishPaymentInstructions } from '../models';
 import { ApiService } from './api.service';
+import { PAYMENTS_ENABLED } from '../utils/billing';
 
 const ACCESS_TOKEN_KEY = 'bkd_access_token';
 const REFRESH_TOKEN_KEY = 'bkd_refresh_token';
@@ -74,6 +75,8 @@ export class AuthService {
   });
   readonly isComplimentary = computed(() => {
     const user = this.userSignal();
+    // Free mode (payments off): every member is complimentary — no Pay step, no Pay tab.
+    if (!!user && user.role === 'member' && !PAYMENTS_ENABLED) return true;
     return !!user && user.role === 'member' && (!!user.is_complimentary || user.membership === 'free');
   });
 

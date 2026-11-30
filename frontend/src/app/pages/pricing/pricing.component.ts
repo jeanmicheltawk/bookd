@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 
 import { AuthService } from '../../core/services/auth.service';
+import { PAYMENTS_ENABLED } from '../../core/utils/billing';
 import { AnimatedButtonComponent } from '../../shared/components/animated-button/animated-button.component';
 
 interface Plan {
@@ -67,6 +68,28 @@ const PLANS: Plan[] = [
   // },
 ];
 
+/** Shown while payments are off: one free plan with everything in Premium. */
+const FREE_PLANS: Plan[] = [
+  {
+    name: 'Premium plan',
+    price: 'Free',
+    period: 'for now',
+    tagline: 'Sign up free. Your profile goes live once our team approves it.',
+    features: [
+      'No payment needed',
+      'Public profile & portfolio (after approval)',
+      'Up to 35 portfolio images/PDFs',
+      'Up to 15 video links',
+      'Direct messaging',
+      'Search visibility',
+      'Post announcements',
+    ],
+    cta: 'Apply for free',
+    planKey: 'premium',
+    highlighted: true,
+  },
+];
+
 @Component({
   selector: 'app-pricing',
   standalone: true,
@@ -77,9 +100,11 @@ const PLANS: Plan[] = [
 export class PricingComponent {
   auth = inject(AuthService);
 
-  plans = PLANS;
+  readonly paymentsEnabled = PAYMENTS_ENABLED;
+  plans = PAYMENTS_ENABLED ? PLANS : FREE_PLANS;
 
   canPayNow(): boolean {
+    if (!PAYMENTS_ENABLED) return false;
     const user = this.auth.user();
     return !!user && user.role === 'member';
   }
