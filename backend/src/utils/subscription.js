@@ -462,6 +462,12 @@ async function endSubscription(userId, { notifyUser = true, endedBy = 'admin' } 
 }
 
 async function remindSubscription(userId) {
+  if (!paymentsEnabled()) {
+    // Free mode: never send payment / renewal reminders.
+    const err = new Error('Payments are switched off — there is nothing to remind.');
+    err.status = 400;
+    throw err;
+  }
   const result = await query(
     `SELECT id, role, membership, membership_ends_at, membership_trial_ends_at, membership_started_at
      FROM users WHERE id = $1`,
