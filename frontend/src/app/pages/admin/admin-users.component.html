@@ -30,6 +30,20 @@
     }
   </div>
 
+  @if (activeStatus() === 'payment_hidden') {
+    <div class="hidden-panel">
+      <div>
+        <strong>{{ listTotal() }} profile(s) hidden because the plan ran out</strong>
+        <p>These members were approved and public before, did not renew, and their profile was taken off the site. Signup is free now, so you can show them again — each member gets a notification.</p>
+      </div>
+      @if (listTotal() > 0) {
+        <button type="button" class="approve-btn" [disabled]="bulkSaving()" (click)="republishAll()">
+          {{ bulkSaving() ? 'Working…' : 'Show all on site' }}
+        </button>
+      }
+    </div>
+  }
+
   <div class="users-toolbar">
     <input type="text" placeholder="Search email, name..." [(ngModel)]="search" name="search" (keyup.enter)="load()" />
     <label class="verified-toggle">
@@ -85,6 +99,11 @@
                 }
               </div>
             }
+            @if (u.hidden_for_payment) {
+              <div class="sub-line">
+                <span class="sub-badge" data-status="expired">Hidden — plan ran out</span>
+              </div>
+            }
             @if (u.role === 'member' && isComplimentary(u)) {
               <div class="sub-line">
                 <span class="sub-badge" data-status="complimentary">{{ paymentsEnabled ? 'Complimentary — no payment' : 'Free signup — no payment' }}</span>
@@ -120,6 +139,9 @@
               <a class="edit-btn view-btn" [routerLink]="previewLink(u)" target="_blank" rel="noopener">View</a>
             }
             <button type="button" class="edit-btn" (click)="openEdit(u)">Edit</button>
+            @if (u.hidden_for_payment && !paymentsEnabled) {
+              <button type="button" class="approve-btn" [disabled]="savingId() === u.id" (click)="republish(u)">Show on site</button>
+            }
 
             @if (u.approval_status === 'pending' && (!paymentsEnabled || !isComplimentary(u))) {
               <button

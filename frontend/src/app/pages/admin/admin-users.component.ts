@@ -25,6 +25,9 @@ import { subscriptionStatusLabel, membershipLabel, isComplimentaryMember } from 
 import { profileRouterLink } from '../../core/utils/profile-url';
 import { PAYMENTS_ENABLED } from '../../core/utils/billing';
 
+/** Status chips on the users page. 'payment_hidden' = was public, plan ran out, now hidden. */
+type UserFilter = ApprovalStatus | 'all' | 'paid_pending' | 'payment_hidden';
+
 interface EditForm {
   email: string;
   password: string;
@@ -64,7 +67,9 @@ export class AdminUsersComponent implements OnInit {
   loading = signal(true);
   search = '';
   verifiedOnly = false;
-  activeStatus = signal<ApprovalStatus | 'all' | 'paid_pending'>('all');
+  activeStatus = signal<UserFilter>('all');
+  /** Total rows for the current filter (used by the "hidden — plan ran out" section). */
+  listTotal = signal(0);
   savingId = signal<string | null>(null);
 
   editingUser = signal<AdminUser | null>(null);
@@ -79,8 +84,9 @@ export class AdminUsersComponent implements OnInit {
 
   /** Payments are off for now (core/utils/billing.ts) — free signup, admin approval only. */
   readonly paymentsEnabled = PAYMENTS_ENABLED;
+  bulkSaving = signal(false);
 
-  statusFilters: Array<{ id: ApprovalStatus | 'all' | 'paid_pending'; label: string }> = PAYMENTS_ENABLED
+  statusFilters: Array<{ id: UserFilter; label: string }> = PAYMENTS_ENABLED
     ? [
         { id: 'paid_pending', label: 'paid · pending review' },
         { id: 'pending', label: 'not paid · pending' },
@@ -92,6 +98,7 @@ export class AdminUsersComponent implements OnInit {
         { id: 'pending', label: 'pending review' },
         { id: 'approved', label: 'approved' },
         { id: 'rejected', label: 'rejected' },
+        { id: 'payment_hidden', label: 'hidden — plan ran out' },
         { id: 'all', label: 'all' },
       ];
   emailPattern = EMAIL_FORMAT_PATTERN;
@@ -156,7 +163,7 @@ export class AdminUsersComponent implements OnInit {
     this.load();
   }
 
-  filterByStatus(status: ApprovalStatus | 'all' | 'paid_pending'): void {
+  filterByStatus(status: UserFilter): void {
     this.activeStatus.set(status);
     this.load();
   }
@@ -187,6 +194,7 @@ export class AdminUsersComponent implements OnInit {
             )
           : res.data;
         this.users.set(rows);
+        this.listTotal.set(paidPending ? rows.length : res.pagination?.total ?? rows.length);
         this.loading.set(false);
       });
   }
@@ -538,6 +546,50 @@ export class AdminUsersComponent implements OnInit {
 
   subStatus(sub?: SubscriptionInfo): string {
     return subscriptionStatusLabel(sub?.status);
+  }
+
+  /** Put one payment-hidden profile back on the site. */
+  republish(user: AdminUser): void {
+    this.savingId.set(user.id);
+    this.listError.set('');
+    this.listNotice.set('');
+    this.usersApi.republish(user.id).subscribe({
+      next: (updated) => {
+        this.savingId.set(null);
+        const name = updated.professional_name || updated.full_name || updated.email;
+        this.listNotice.set(`${name} is public again.`);
+        if (this.activeStatus() === 'payment_hidden') {
+          this.users.update((list) => list.filter((u) => u.id !== user.id));
+          this.listTotal.update((n) => Math.max(0, n - 1));
+        } else {
+          this.users.update((list) => list.map((u) => (u.id === updated.id ? { ...u, ...updated } : u)));
+        }
+      },
+      error: (err) => {
+        this.savingId.set(null);
+        this.listError.set(err?.error?.error || 'Could not show this profile again.');
+      },
+    });
+  }
+
+  /** Put every payment-hidden profile back on the site. */
+  republishAll(): void {
+    const total = this.listTotal();
+    if (!total || !confirm(`Show all ${total} hidden profile(s) on the site again? Each member gets a notification.`)) return;
+    this.bulkSaving.set(true);
+    this.listError.set('');
+    this.listNotice.set('');
+    this.usersApi.republishAllHidden().subscribe({
+      next: (res) => {
+        this.bulkSaving.set(false);
+        this.load(); // load() clears notices, so set the message after it
+        this.listNotice.set(`${res.republished} profile(s) are public again.`);
+      },
+      error: (err) => {
+        this.bulkSaving.set(false);
+        this.listError.set(err?.error?.error || 'Could not show the profiles again.');
+      },
+    });
   }
 
   remindSubscription(user: AdminUser): void {

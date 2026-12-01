@@ -8,6 +8,8 @@ export interface AdminUser {
   role: string;
   membership: string;
   is_complimentary?: boolean;
+  /** Approved member who was public, plan ran out, profile hidden by the expiry job. */
+  hidden_for_payment?: boolean;
   effective_membership?: string;
   membership_started_at?: string | null;
   membership_trial_ends_at?: string | null;
@@ -121,6 +123,16 @@ export class AdminUserService {
 
   remindSubscription(id: string) {
     return this.api.post<AdminUser>(`/admin/users/${id}/subscription/remind`);
+  }
+
+  /** Show a profile that was hidden because the plan ran out (free mode only). */
+  republish(id: string) {
+    return this.api.post<AdminUser>(`/admin/users/${id}/republish`);
+  }
+
+  /** Show every profile that was hidden because the plan ran out (free mode only). */
+  republishAllHidden() {
+    return this.api.post<{ republished: number }>('/admin/users/republish-hidden');
   }
 
   endSubscription(id: string) {

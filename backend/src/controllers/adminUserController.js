@@ -27,6 +27,22 @@ const {
 
 const APPROVAL_STATUSES = ['pending', 'approved', 'rejected'];
 
+/**
+ * Approved paid members whose plan ran out, so the expiry job hid their profile
+ * (they were public before and did not renew). Uses aliases u = users, p = profiles.
+ */
+const HIDDEN_FOR_PAYMENT_SQL = `(
+  u.role = 'member'
+  AND u.approval_status = 'approved'
+  AND u.is_active = TRUE
+  AND u.membership IN ('basic', 'premium')
+  AND COALESCE(u.is_complimentary, FALSE) = FALSE
+  AND u.membership_ends_at IS NOT NULL
+  AND u.membership_ends_at <= NOW()
+  AND p.id IS NOT NULL
+  AND COALESCE(p.is_public, FALSE) = FALSE
+)`;
+
 const USER_SELECT = `
   u.id, u.email, u.role, u.membership, u.is_complimentary, u.is_verified, u.is_active,
   u.approval_status, u.approval_note, u.reviewed_at, u.created_at, u.last_login_at,
@@ -54,6 +70,7 @@ const USER_SELECT = `
   p.id AS profile_id, p.full_name, p.professional_name, p.country, p.city,
   p.bio, p.instagram, p.phone, p.whatsapp, p.website, p.gender, p.age,
   p.profile_photo_url, p.is_public, p.custom_fields, p.availability,
+  ${HIDDEN_FOR_PAYMENT_SQL} AS hidden_for_payment,
   c.slug AS category_slug, c.name AS category_name,
   (
     SELECT COUNT(*)::int FROM portfolio_items pi
@@ -127,7 +144,10 @@ async function listUsers(req, res, next) {
     )`;
 
     // Paid but not yet approved/rejected — review queue for admins.
-    if (approvalStatus === 'paid_pending') {
+    if (approvalStatus === 'payment_hidden') {
+      // Was public, plan ran out, profile hidden — can be shown again while signup is free.
+      where.push(HIDDEN_FOR_PAYMENT_SQL);
+    } else if (approvalStatus === 'paid_pending') {
       where.push(`u.approval_status = 'pending'`);
       where.push(paidConfirmedSql);
       where.push(`COALESCE(u.is_complimentary, FALSE) = FALSE`);
@@ -707,6 +727,68 @@ async function endUserSubscription(req, res, next) {
   }
 }
 
+function requireFreeMode() {
+  if (paymentsEnabled()) {
+    const err = new Error('Payments are on — members must renew to be shown again.');
+    err.status = 400;
+    throw err;
+  }
+}
+
+async function republishProfiles(userIds) {
+  if (!userIds.length) return [];
+  const result = await query(
+    `UPDATE profiles p
+     SET is_public = TRUE, updated_at = NOW()
+     FROM users u
+     WHERE p.user_id = u.id
+       AND u.id = ANY($1::uuid[])
+       AND ${HIDDEN_FOR_PAYMENT_SQL}
+     RETURNING u.id AS user_id`,
+    [userIds]
+  );
+  for (const row of result.rows) {
+    void notify(
+      row.user_id,
+      'Your profile is public again',
+      'Good news — BOOK\'D HAUS is free right now. Your profile is back on the site, no payment needed.',
+      '/dashboard'
+    );
+  }
+  return result.rows.map((r) => r.user_id);
+}
+
+/** POST /admin/users/:id/republish — show one payment-hidden profile again. */
+async function republishUser(req, res, next) {
+  try {
+    requireFreeMode();
+    const done = await republishProfiles([req.params.id]);
+    if (!done.length) {
+      return res.status(400).json({ error: 'This profile is not hidden because of an unpaid plan.' });
+    }
+    const user = await fetchAdminUser(req.params.id);
+    res.json(withSubscription(user));
+  } catch (err) {
+    next(err);
+  }
+}
+
+/** POST /admin/users/republish-hidden — show every payment-hidden profile again. */
+async function republishAllHidden(req, res, next) {
+  try {
+    requireFreeMode();
+    const ids = await query(
+      `SELECT u.id FROM users u
+       LEFT JOIN profiles p ON p.user_id = u.id
+       WHERE ${HIDDEN_FOR_PAYMENT_SQL}`
+    );
+    const done = await republishProfiles(ids.rows.map((r) => r.id));
+    res.json({ republished: done.length });
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function deleteUser(req, res, next) {
   const { id } = req.params;
 
@@ -854,4 +936,6 @@ module.exports = {
   exportClientsExcel,
   remindUserSubscription,
   endUserSubscription,
+  republishUser,
+  republishAllHidden,
 };

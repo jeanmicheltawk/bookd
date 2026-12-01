@@ -209,6 +209,8 @@ router.post('/payments/whish/sync', authenticate, payments.syncMyWhishPayment);
 router.get('/admin/clients/export', ...admin, adminUsers.exportClientsExcel);
 router.get('/admin/users', ...admin, adminUsers.listUsers);
 router.post('/admin/users', ...admin, adminUsers.createComplimentaryUser);
+router.post('/admin/users/republish-hidden', ...admin, adminUsers.republishAllHidden);
+router.post('/admin/users/:id/republish', ...admin, adminUsers.republishUser);
 router.get('/admin/users/:id', ...admin, adminUsers.getUser);
 router.patch('/admin/users/:id', ...admin, adminUsers.updateUser);
 router.post('/admin/users/:id/subscription/remind', ...admin, adminUsers.remindUserSubscription);
