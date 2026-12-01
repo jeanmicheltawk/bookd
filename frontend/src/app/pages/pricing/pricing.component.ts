@@ -68,24 +68,23 @@ const PLANS: Plan[] = [
   // },
 ];
 
-/** Shown while payments are off: one free plan with everything in Premium. */
+/** Shown while payments are off: one free plan — every signup starts on Starter. */
 const FREE_PLANS: Plan[] = [
   {
-    name: 'Premium plan',
+    name: 'Starter plan',
     price: 'Free',
     period: 'for now',
     tagline: 'Sign up free. Your profile goes live once our team approves it.',
     features: [
       'No payment needed',
       'Public profile & portfolio (after approval)',
-      'Up to 35 portfolio images/PDFs',
-      'Up to 15 video links',
+      'Up to 10 portfolio images',
+      'Up to 10 video links',
       'Direct messaging',
       'Search visibility',
-      'Post announcements',
     ],
     cta: 'Apply for free',
-    planKey: 'premium',
+    planKey: 'basic',
     highlighted: true,
   },
 ];

@@ -116,9 +116,10 @@ export class AdminUsersComponent implements OnInit {
         { value: 'free', label: 'Complimentary' },
       ];
 
+  /** "Add free profile": Premium (default) or Starter. */
   createPlanOptions: SelectOption[] = [
-    { value: 'basic', label: 'Starter plan' },
     { value: 'premium', label: 'Premium plan' },
+    { value: 'basic', label: 'Starter plan' },
   ];
 
   talentCategoryOptions = computed(() =>
@@ -206,7 +207,7 @@ export class AdminUsersComponent implements OnInit {
     this.creating.set(true);
     this.editCategorySlugs.set([]);
     this.editForm = this.emptyEditForm();
-    this.editForm.membership = '';
+    this.editForm.membership = 'premium'; // admin-added free profiles default to Premium
   }
 
   previewLink(user: AdminUser): string[] {

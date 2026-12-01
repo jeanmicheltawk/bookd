@@ -21,8 +21,10 @@ export function effectiveMembership(user?: {
   effective_membership?: Membership | string;
   subscription?: SubscriptionInfo | null;
 } | null): Membership {
-  // Free mode: every creator gets Premium (portfolio space etc.), even while pending review.
-  if (!PAYMENTS_ENABLED && user && (!user.role || user.role === 'member')) return 'premium';
+  // Free mode: the plan on the account decides (Starter for signups, Premium only if the admin set it).
+  if (!PAYMENTS_ENABLED && user && (!user.role || user.role === 'member')) {
+    return user.membership === 'premium' ? 'premium' : 'basic';
+  }
   const fromSub = membershipFromSubscription(user?.subscription);
   if (fromSub) return fromSub;
   return asMembership(user?.effective_membership) || asMembership(user?.membership) || 'free';

@@ -171,9 +171,10 @@ async function register(req, res, next) {
 
     const membership = userRole === 'brand'
       ? 'free'
-      // Free mode: every creator gets Premium for free (plan picker is hidden on the site).
+      // Free mode: every self-signup is on the Starter plan (plan picker is hidden on the site).
+      // Only the admin can put someone on Premium.
       : !paymentsEnabled()
-        ? 'premium'
+        ? 'basic'
         : (PUBLIC_TALENT_MEMBERSHIPS.includes(requestedMembership) ? requestedMembership : 'basic');
     const approvalStatus = userRole === 'brand' ? 'approved' : 'pending';
 

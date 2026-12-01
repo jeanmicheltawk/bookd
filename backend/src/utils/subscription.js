@@ -5,8 +5,9 @@ const config = require('../config');
 
 /**
  * FREE MODE (payments switched off — see config.payments.enabled).
- * While payments are off, every member is treated as complimentary on the Premium plan:
- * no card payment, no trial, no expiry. Admin approval is still required to go public.
+ * While payments are off, every member is treated as complimentary (no card payment, no trial,
+ * no expiry) and keeps the plan stored on the account: self-signups are on Starter, profiles the
+ * admin adds can be Starter or Premium. Admin approval is still required to go public.
  * The paid logic below is kept as-is so payments can be switched back on later.
  */
 function paymentsEnabled() {
@@ -16,6 +17,11 @@ function paymentsEnabled() {
 function isFreeModeMember(user) {
   if (paymentsEnabled() || !user) return false;
   return !user.role || user.role === 'member';
+}
+
+/** Plan a member is on in free mode: Premium only if set to Premium, otherwise Starter. */
+function freeModePlan(user) {
+  return user?.membership === 'premium' ? 'premium' : 'basic';
 }
 
 const PAID_MEMBERSHIPS = ['basic', 'premium'];
@@ -85,7 +91,7 @@ function isPaidActive(user) {
 
 function effectiveMembership(user) {
   if (isFreeModeMember(user)) {
-    return user.approval_status && user.approval_status !== 'approved' ? 'free' : 'premium';
+    return user.approval_status && user.approval_status !== 'approved' ? 'free' : freeModePlan(user);
   }
   return isPaidActive(user) ? user.membership : 'free';
 }
@@ -121,13 +127,14 @@ function withSubscription(user) {
   if (!user) return user;
   if (isFreeModeMember(user)) {
     const approved = !user.approval_status || user.approval_status === 'approved';
+    const plan = freeModePlan(user);
     return {
       ...user,
       is_complimentary: true,
-      effective_membership: approved ? 'premium' : 'free',
+      effective_membership: approved ? plan : 'free',
       subscription: {
-        plan: 'premium',
-        plan_label: planLabel('premium'),
+        plan,
+        plan_label: planLabel(plan),
         status: approved ? 'complimentary' : 'none',
         started_at: null,
         trial_ends_at: null,
@@ -524,6 +531,7 @@ async function loadUserSubscription(userId) {
 module.exports = {
   paymentsEnabled,
   isFreeModeMember,
+  freeModePlan,
   PAID_MEMBERSHIPS,
   TRIAL_DAYS,
   PAYMENT_REMINDER_DAYS,

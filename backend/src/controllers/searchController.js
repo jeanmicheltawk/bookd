@@ -1,10 +1,9 @@
 const { query } = require('../config/db');
-const { expireOverdueSubscriptions, paymentsEnabled } = require('../utils/subscription');
+const { expireOverdueSubscriptions } = require('../utils/subscription');
 
-// Premium members are listed first while payments are on. In free mode everyone is Premium,
-// so the order is a plain shuffle (and nobody is singled out as "Featured").
+// Premium members are listed first (shuffled), then Starter members (shuffled).
 function premiumFirstSql() {
-  return paymentsEnabled() ? "CASE WHEN u.membership = 'premium' THEN 0 ELSE 1 END," : '';
+  return "CASE WHEN u.membership = 'premium' THEN 0 ELSE 1 END,";
 }
 const { parsePageLimit, paginationMeta } = require('../utils/pagination');
 const { trackEvent } = require('../utils/analytics');
@@ -149,7 +148,7 @@ async function getSpotlight(req, res, next) {
               CASE
                 WHEN u.is_verified THEN 'Verified Members'
                 WHEN u.created_at > NOW() - INTERVAL '30 days' THEN 'New Members'
-                ${paymentsEnabled() ? "WHEN u.membership = 'premium' THEN 'Featured Artists'" : ''}
+                WHEN u.membership = 'premium' THEN 'Featured Artists'
                 ELSE 'Rising Creatives'
               END AS spotlight_label
        FROM profiles p

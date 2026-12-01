@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { query } = require('../config/db');
-const { effectiveMembership, isFreeModeMember } = require('./subscription');
+const { effectiveMembership, isFreeModeMember, freeModePlan } = require('./subscription');
 
 const STARTER_FILE_LIMIT = 10;
 const STARTER_LINK_LIMIT = 10;
@@ -47,8 +47,8 @@ async function assertPortfolioCapacity(userId, { extraFile, kind } = {}) {
     [userId]
   );
   const member = userRes.rows[0] || {};
-  // Free mode: every creator gets Premium portfolio space, even while the application is pending.
-  const membership = isFreeModeMember(member) ? 'premium' : effectiveMembership(member);
+  // Free mode: portfolio space follows the member's plan (Starter for signups), even while pending.
+  const membership = isFreeModeMember(member) ? freeModePlan(member) : effectiveMembership(member);
   const caps = portfolioCapsFor(membership);
   const itemKind = kind === 'video' ? 'video' : 'file';
 

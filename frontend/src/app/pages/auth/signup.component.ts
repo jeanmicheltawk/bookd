@@ -85,7 +85,7 @@ export class SignupComponent implements OnInit {
   private countryService = inject(CountryService);
   private destroyRef = inject(DestroyRef);
 
-  /** Payments are off for now — signup is free and everyone gets Premium. */
+  /** Payments are off for now — signup is free and everyone starts on the Starter plan. */
   readonly paymentsEnabled = PAYMENTS_ENABLED;
   categories = signal<Category[]>([]);
   countries = signal<Country[]>([]);
@@ -120,7 +120,7 @@ export class SignupComponent implements OnInit {
     email: '',
     password: '',
     categorySlugs: [],
-    membership: PAYMENTS_ENABLED ? 'basic' : 'premium',
+    membership: 'basic',
     country: '',
     city: '',
     bio: '',
@@ -198,7 +198,7 @@ export class SignupComponent implements OnInit {
 
     const plan = (this.route.snapshot.queryParamMap.get('plan') || '').toLowerCase();
     if (!PAYMENTS_ENABLED) {
-      this.talent.membership = 'premium';
+      this.talent.membership = 'basic';
     } else if (plan === 'premium' || plan === 'basic') {
       this.talent.membership = plan as Membership;
     } else if (plan === 'free' || plan === 'normal') {
