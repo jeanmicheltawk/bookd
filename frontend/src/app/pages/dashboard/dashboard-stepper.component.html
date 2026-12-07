@@ -4,9 +4,9 @@
       <span class="eyebrow">FIRST LOGIN</span>
       <h1 class="display-lg">GET <span class="text-gradient">STARTED</span></h1>
       @if (auth.isComplimentary()) {
-        <p class="stepper-lead">Add your profile photo, then your portfolio. A profile photo is mandatory. Signing up is free — no payment needed.</p>
+        <p class="stepper-lead">Add your profile photo, then your portfolio (at least {{ minImages }} images or 1 PDF). Both are mandatory before you can continue. Signing up is free — no payment needed.</p>
       } @else {
-        <p class="stepper-lead">Add your profile photo, then your portfolio, then pay. A profile photo is mandatory.</p>
+        <p class="stepper-lead">Add your profile photo, then your portfolio (at least {{ minImages }} images or 1 PDF), then pay. Both are mandatory before you can continue.</p>
       }
     </div>
   </div>
@@ -47,7 +47,10 @@
   } @else if (step() === 1) {
     <div class="step-panel">
       <h2>Portfolio</h2>
-      <p>Add at least one image or video link. This stays private until you're accepted.</p>
+      <p>
+        Upload <strong>at least {{ minImages }} images</strong> of your work <strong>or 1 PDF</strong> (portfolio / comp card).
+        Video links are welcome but don't count toward this. Everything stays private until you're accepted.
+      </p>
       <div class="upload-row">
         <label class="upload-btn" [class.is-disabled]="uploadingWork()">
           <input type="file" [accept]="caps().allowPdf ? 'image/*,.pdf,application/pdf' : 'image/*'" multiple hidden (change)="onFilesSelected($event)" [disabled]="uploadingWork()" />
@@ -60,7 +63,7 @@
           {{ addingLink() ? 'Adding...' : '+ Add video link' }}
         </button>
       </div>
-      <p class="count">{{ items().length }} piece{{ items().length === 1 ? '' : 's' }} added</p>
+      <p class="count" [class.is-met]="hasPortfolio()">{{ portfolioProgress() }}</p>
       @if (items().length) {
         <div class="thumbs">
           @for (item of items(); track item.id) {

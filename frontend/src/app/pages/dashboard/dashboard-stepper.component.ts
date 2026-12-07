@@ -59,6 +59,10 @@ export class DashboardStepperComponent implements OnInit {
 
   readonly hasPhoto = this.setup.hasPhoto;
   readonly hasPortfolio = this.setup.hasPortfolio;
+  readonly minImages = this.setup.minImages;
+  readonly portfolioProgress = this.setup.portfolioProgress;
+  readonly imageCount = this.setup.imageCount;
+  readonly pdfCount = this.setup.pdfCount;
   readonly steps = computed(() => {
     const list = [
       { label: 'Profile photo' },
@@ -67,7 +71,7 @@ export class DashboardStepperComponent implements OnInit {
     if (!this.auth.isComplimentary()) list.push({ label: 'Payment' });
     return list;
   });
-  readonly caps = computed(() => portfolioCapsFor(effectiveMembership(this.auth.user())));
+  readonly caps = computed(() => portfolioCapsFor(effectiveMembership(this.auth.user()), true));
   readonly photoUrl = computed(() => this.auth.user()?.profile_photo_url || '');
   readonly paid = computed(() => this.payment()?.payment?.status === 'confirmed');
 
@@ -163,7 +167,7 @@ export class DashboardStepperComponent implements OnInit {
         continue;
       }
       if (isPdfUpload(file) && !this.caps().allowPdf) {
-        notes.push('Starter plan allows images only. Upgrade to Premium later to upload PDFs.');
+        notes.push('PDF uploads are not available on your plan. Upload images instead.');
         continue;
       }
       if (!isPdfUpload(file) && !isImageUpload(file)) {
@@ -183,7 +187,7 @@ export class DashboardStepperComponent implements OnInit {
         notes.push(message);
       }
     }
-    this.setup.setPortfolioCount(this.items().length);
+    this.setup.setPortfolioItems(this.items());
     this.uploadingWork.set(false);
     this.error.set([...new Set(notes)].join(' '));
   }
@@ -199,7 +203,7 @@ export class DashboardStepperComponent implements OnInit {
     this.profiles.addPortfolioItem({ url, mediaType: 'video' }).subscribe({
       next: (item) => {
         this.items.update((list) => [item, ...list]);
-        this.setup.setPortfolioCount(this.items().length);
+        this.setup.setPortfolioItems(this.items());
         this.videoUrl = '';
         this.addingLink.set(false);
       },
@@ -237,6 +241,10 @@ export class DashboardStepperComponent implements OnInit {
   }
 
   finish(): void {
+    if (!this.hasPhoto() || !this.hasPortfolio()) {
+      this.error.set(`Add a profile photo and at least ${this.minImages} images or 1 PDF before you continue.`);
+      return;
+    }
     this.auth.finishStepper();
     this.router.navigate(['/dashboard']);
   }
@@ -248,7 +256,7 @@ export class DashboardStepperComponent implements OnInit {
   private loadPortfolio(): void {
     this.profiles.listMyPortfolio().pipe(catchError(() => of({ data: [] as PortfolioItem[] }))).subscribe((res) => {
       this.items.set(res.data || []);
-      this.setup.setPortfolioCount(this.items().length);
+      this.setup.setPortfolioItems(this.items());
     });
   }
 

@@ -35,7 +35,7 @@
       @if (role() === 'brand') {
         Create a free brand / client account. No payment — just your details so talent can reach you.
       } @else {
-        Apply as creative / talent. After you sign up, log in, fill your portfolio, and add a profile photo. A profile photo is mandatory, and an admin can accept or reject you after both are in.
+        Apply as creative / talent. After you sign up, log in and add a profile photo plus at least 5 portfolio images or 1 PDF. Both are mandatory — an admin can only review you after they're in.
         @if (paymentsEnabled) {
           You pay by card. Profiles go live only after approval.
         } @else {
@@ -371,6 +371,20 @@
           <label>Bio / About you *</label>
           <textarea name="talentBio" [(ngModel)]="talent.bio" required rows="4" placeholder="Tell brands and creatives who you are..."></textarea>
         </div>
+
+        <label class="approval-ack" [class.approval-ack--error]="approvalAckError()">
+          <input
+            type="checkbox"
+            name="talentApprovalAck"
+            [(ngModel)]="approvalAck"
+            (ngModelChange)="approvalAckError.set(false)"
+          />
+          <span>
+            <strong>Important: Profile Approval</strong>
+            This is a professional platform for creatives to showcase their work, not a personal social network.
+            Profiles containing only personal photos or content unrelated to your creative work will not be approved.
+          </span>
+        </label>
 
         @if (error()) { <p class="auth-error">{{ error() }}</p> }
 

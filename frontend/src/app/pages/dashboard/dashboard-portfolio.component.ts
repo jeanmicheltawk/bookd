@@ -52,7 +52,7 @@ export class DashboardPortfolioComponent implements OnInit {
   newTitle = '';
   newVideoUrl = '';
 
-  caps = computed(() => portfolioCapsFor(effectiveMembership(this.auth.user())));
+  caps = computed(() => portfolioCapsFor(effectiveMembership(this.auth.user()), this.auth.isPending()));
   isPremium = computed(() => effectiveMembership(this.auth.user()) === 'premium');
   fileLimit = computed(() => this.caps().files);
   linkLimit = computed(() => this.caps().links);
@@ -73,7 +73,7 @@ export class DashboardPortfolioComponent implements OnInit {
       .pipe(catchError(() => of({ data: [] })))
       .subscribe((res) => {
         this.items.set(res.data);
-        this.setup.setPortfolioCount(res.data?.length || 0);
+        this.setup.setPortfolioItems(res.data || []);
         this.loading.set(false);
       });
   }
@@ -149,7 +149,7 @@ export class DashboardPortfolioComponent implements OnInit {
     if (uploaded.length) {
       this.items.update((list) => {
         const next = [...uploaded, ...list];
-        this.setup.setPortfolioCount(next.length);
+        this.setup.setPortfolioItems(next);
         return next;
       });
       this.newTitle = '';
@@ -186,7 +186,7 @@ export class DashboardPortfolioComponent implements OnInit {
       next: (item) => {
         this.items.update((list) => {
           const next = [item, ...list];
-          this.setup.setPortfolioCount(next.length);
+          this.setup.setPortfolioItems(next);
           return next;
         });
         this.newTitle = '';
@@ -260,7 +260,7 @@ export class DashboardPortfolioComponent implements OnInit {
     this.profileService.deletePortfolioItem(item.id).subscribe(() => {
       this.items.update((list) => {
         const next = list.filter((i) => i.id !== item.id);
-        this.setup.setPortfolioCount(next.length);
+        this.setup.setPortfolioItems(next);
         return next;
       });
       this.lightboxIndex.set(null);

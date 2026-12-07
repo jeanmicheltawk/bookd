@@ -9,7 +9,7 @@
   <app-dashboard-nav />
 
   @if (setup.isMissing()) {
-    <p class="pending-banner">A profile photo is mandatory — add it below. Also open Portfolio and add your work. An admin can accept or reject you after both are in. Everything stays private until you're accepted.</p>
+    <p class="pending-banner">A profile photo is mandatory — add it below. Also open Portfolio and add at least {{ setup.minImages }} images or 1 PDF. An admin can only review you after both are in. Everything stays private until you're accepted.</p>
   }
 
   @if (loading()) {

@@ -8,11 +8,44 @@ const STARTER_LINK_LIMIT = 10;
 const PREMIUM_FILE_LIMIT = 35;
 const PREMIUM_LINK_LIMIT = 15;
 
-function portfolioCapsFor(membership) {
+// Application requirement before a creator can be approved: 5+ images OR 1+ PDF.
+const MIN_APPLICATION_IMAGES = 5;
+const MIN_APPLICATION_PDFS = 1;
+
+/**
+ * @param applying true while the application is still pending/rejected — applicants may
+ * upload a PDF on any plan, because one PDF is enough to meet the application requirement.
+ */
+function portfolioCapsFor(membership, applying = false) {
   if (membership === 'premium') {
     return { files: PREMIUM_FILE_LIMIT, links: PREMIUM_LINK_LIMIT, allowPdf: true };
   }
-  return { files: STARTER_FILE_LIMIT, links: STARTER_LINK_LIMIT, allowPdf: false };
+  return { files: STARTER_FILE_LIMIT, links: STARTER_LINK_LIMIT, allowPdf: !!applying };
+}
+
+/** Counts a user's portfolio images/PDFs and checks the application requirement + profile photo. */
+async function applicationReadiness(userId) {
+  const res = await query(
+    `SELECT
+       p.profile_photo_url,
+       COUNT(pi.id) FILTER (
+         WHERE pi.media_type = 'pdf' OR COALESCE(pi.url, '') ~* '\\.pdf([?#]|$)'
+       )::int AS pdfs,
+       COUNT(pi.id) FILTER (
+         WHERE pi.media_type <> 'video' AND pi.media_type <> 'pdf' AND COALESCE(pi.url, '') !~* '\\.pdf([?#]|$)'
+       )::int AS images
+     FROM profiles p
+     LEFT JOIN portfolio_items pi ON pi.profile_id = p.id
+     WHERE p.user_id = $1
+     GROUP BY p.id`,
+    [userId]
+  );
+  const row = res.rows[0] || {};
+  const images = row.images || 0;
+  const pdfs = row.pdfs || 0;
+  const hasPhoto = !!String(row.profile_photo_url || '').trim();
+  const portfolioMet = images >= MIN_APPLICATION_IMAGES || pdfs >= MIN_APPLICATION_PDFS;
+  return { hasPhoto, images, pdfs, portfolioMet, ready: hasPhoto && portfolioMet };
 }
 
 function unlinkExtra(extraFile) {
@@ -49,7 +82,8 @@ async function assertPortfolioCapacity(userId, { extraFile, kind } = {}) {
   const member = userRes.rows[0] || {};
   // Free mode: portfolio space follows the member's plan (Starter for signups), even while pending.
   const membership = isFreeModeMember(member) ? freeModePlan(member) : effectiveMembership(member);
-  const caps = portfolioCapsFor(membership);
+  const applying = member.role === 'member' && member.approval_status && member.approval_status !== 'approved';
+  const caps = portfolioCapsFor(membership, applying);
   const itemKind = kind === 'video' ? 'video' : 'file';
 
   const profileRes = await query('SELECT id FROM profiles WHERE user_id = $1', [userId]);
@@ -97,6 +131,9 @@ module.exports = {
   STARTER_LINK_LIMIT,
   PREMIUM_FILE_LIMIT,
   PREMIUM_LINK_LIMIT,
+  MIN_APPLICATION_IMAGES,
+  MIN_APPLICATION_PDFS,
   portfolioCapsFor,
   assertPortfolioCapacity,
+  applicationReadiness,
 };

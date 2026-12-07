@@ -16,7 +16,9 @@ const {
   remindSubscription,
 } = require('../utils/subscription');
 const { hasConfirmedPayment, markPaymentsApplied, closeOpenPayments } = require('../utils/payment');
-const { syncProfileCustomUrl } = require('../utils/profileUrl');
+const { syncProfileCustomUrl, profilePublicPath } = require('../utils/profileUrl');
+const config = require('../config');
+const { applicationReadiness, MIN_APPLICATION_IMAGES } = require('../utils/portfolioLimit');
 const {
   parseCategorySlugs,
   resolveCategoriesBySlugs,
@@ -75,7 +77,18 @@ const USER_SELECT = `
   (
     SELECT COUNT(*)::int FROM portfolio_items pi
     WHERE pi.profile_id = p.id
-  ) AS portfolio_count
+  ) AS portfolio_count,
+  (
+    SELECT COUNT(*)::int FROM portfolio_items pi
+    WHERE pi.profile_id = p.id
+      AND pi.media_type <> 'video' AND pi.media_type <> 'pdf'
+      AND COALESCE(pi.url, '') !~* '\\.pdf([?#]|$)'
+  ) AS portfolio_image_count,
+  (
+    SELECT COUNT(*)::int FROM portfolio_items pi
+    WHERE pi.profile_id = p.id
+      AND (pi.media_type = 'pdf' OR COALESCE(pi.url, '') ~* '\\.pdf([?#]|$)')
+  ) AS portfolio_pdf_count
 `;
 
 async function fetchAdminUser(userId) {
@@ -248,6 +261,26 @@ async function updateUser(req, res, next) {
       if (isPaidPlan(nextPlan) && !isComplimentary(existing.rows[0]) && !(await hasConfirmedPayment(id))) {
         return res.status(400).json({
           error: 'Confirm this member\'s card payment before approving their profile.',
+        });
+      }
+    }
+
+    // Creators can't be approved until their application is complete:
+    // a profile photo plus at least 5 portfolio images or 1 PDF.
+    if (
+      approvalStatus === 'approved'
+      && existing.rows[0].approval_status !== 'approved'
+      && existing.rows[0].role === 'member'
+    ) {
+      const readiness = await applicationReadiness(id);
+      if (!readiness.ready) {
+        const missing = [];
+        if (!readiness.hasPhoto) missing.push('a profile photo');
+        if (!readiness.portfolioMet) {
+          missing.push(`at least ${MIN_APPLICATION_IMAGES} portfolio images or 1 PDF (has ${readiness.images} image${readiness.images === 1 ? '' : 's'}, ${readiness.pdfs} PDF${readiness.pdfs === 1 ? '' : 's'})`);
+        }
+        return res.status(400).json({
+          error: `This application is incomplete — it still needs ${missing.join(' and ')}.`,
         });
       }
     }
@@ -845,10 +878,55 @@ async function deleteUser(req, res, next) {
 
 function excelEscape(value) {
   return String(value ?? '')
+    // Strip control chars that are invalid in XML (keeps tab, LF, CR).
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+/**
+ * Builds an Excel 2003 XML workbook (opens in Excel, Numbers and Google Sheets).
+ * `columns` is a list of { header, value(row), type? } — type 'Number' for numeric cells.
+ */
+function buildExcelXml(sheetName, columns, rows) {
+  const headerCells = columns
+    .map((col) => `<Cell ss:StyleID="h"><Data ss:Type="String">${excelEscape(col.header)}</Data></Cell>`)
+    .join('');
+  const rowsXml = rows.map((row) => {
+    const cells = columns.map((col) => {
+      let value = col.value(row);
+      if (value instanceof Date) value = value.toISOString().replace('T', ' ').slice(0, 19);
+      if (typeof value === 'boolean') value = value ? 'Yes' : 'No';
+      if (col.type === 'Number' && value !== null && value !== undefined && value !== '' && !Number.isNaN(Number(value))) {
+        return `<Cell><Data ss:Type="Number">${Number(value)}</Data></Cell>`;
+      }
+      return `<Cell><Data ss:Type="String">${excelEscape(value)}</Data></Cell>`;
+    }).join('');
+    return `<Row>${cells}</Row>`;
+  }).join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+<Styles><Style ss:ID="h"><Font ss:Bold="1"/></Style></Styles>
+<Worksheet ss:Name="${excelEscape(sheetName)}"><Table>
+<Row>${headerCells}</Row>
+${rowsXml}
+</Table></Worksheet>
+</Workbook>`;
+}
+
+function sendExcel(res, filename, xml) {
+  res.setHeader('Content-Type', 'application/vnd.ms-excel; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.send(xml);
+}
+
+function exportDateStamp() {
+  return new Date().toISOString().slice(0, 10);
 }
 
 async function exportClientsExcel(_req, res, next) {
@@ -871,57 +949,125 @@ async function exportClientsExcel(_req, res, next) {
        ORDER BY u.created_at DESC`
     );
 
-    const headers = [
-      'Name',
-      'Professional Name',
-      'Email',
-      'Phone',
-      'WhatsApp',
-      'Membership',
-      'Status',
-      'Active',
-      'Created',
-      'Last Login',
-    ];
-    const keys = [
-      'full_name',
-      'professional_name',
-      'email',
-      'phone',
-      'whatsapp',
-      'membership',
-      'approval_status',
-      'is_active',
-      'created_at',
-      'last_login_at',
+    const columns = [
+      { header: 'Name', value: (r) => r.full_name },
+      { header: 'Professional Name', value: (r) => r.professional_name },
+      { header: 'Email', value: (r) => r.email },
+      { header: 'Phone', value: (r) => r.phone },
+      { header: 'WhatsApp', value: (r) => r.whatsapp },
+      { header: 'Membership', value: (r) => r.membership },
+      { header: 'Status', value: (r) => r.approval_status },
+      { header: 'Active', value: (r) => !!r.is_active },
+      { header: 'Created', value: (r) => r.created_at },
+      { header: 'Last Login', value: (r) => r.last_login_at },
     ];
 
-    const headerCells = headers
-      .map((h) => `<Cell><Data ss:Type="String">${excelEscape(h)}</Data></Cell>`)
-      .join('');
-    const rowsXml = result.rows.map((row) => {
-      const cells = keys.map((key) => {
-        let value = row[key];
-        if (key === 'is_active') value = value ? 'Yes' : 'No';
-        if (value instanceof Date) value = value.toISOString();
-        return `<Cell><Data ss:Type="String">${excelEscape(value)}</Data></Cell>`;
-      }).join('');
-      return `<Row>${cells}</Row>`;
-    }).join('');
+    sendExcel(res, 'bookd-clients.xls', buildExcelXml('Clients', columns, result.rows));
+  } catch (err) {
+    next(err);
+  }
+}
 
-    const xml = `<?xml version="1.0"?>
-<?mso-application progid="Excel.Sheet"?>
-<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
- xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
-<Worksheet ss:Name="Clients"><Table>
-<Row>${headerCells}</Row>
-${rowsXml}
-</Table></Worksheet>
-</Workbook>`;
+/**
+ * Exports every creator/talent (and optionally clients) with all profile data, one row per user.
+ * Query params mirror the Users list: approval_status (pending|approved|rejected), role (member|brand|all).
+ */
+async function exportUsersExcel(req, res, next) {
+  try {
+    const { approval_status: approvalStatus, role } = req.query;
+    const params = [];
+    const where = [`u.role <> 'admin'`];
 
-    res.setHeader('Content-Type', 'application/vnd.ms-excel; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="bookd-clients.xls"');
-    res.send(xml);
+    if (role === 'brand' || role === 'member') {
+      params.push(role);
+      where.push(`u.role = $${params.length}`);
+    } else if (role !== 'all') {
+      where.push(`u.role = 'member'`);
+    }
+    if (approvalStatus && APPROVAL_STATUSES.includes(approvalStatus)) {
+      params.push(approvalStatus);
+      where.push(`u.approval_status = $${params.length}`);
+    }
+
+    const result = await query(
+      `SELECT ${USER_SELECT},
+         p.show_numbers_public,
+         (
+           SELECT COUNT(*)::int FROM portfolio_items pi
+           WHERE pi.profile_id = p.id AND pi.media_type = 'video'
+         ) AS portfolio_video_count
+       FROM users u
+       LEFT JOIN profiles p ON p.user_id = u.id
+       LEFT JOIN categories c ON c.id = p.category_id
+       WHERE ${where.join(' AND ')}
+       ORDER BY u.created_at DESC`,
+      params
+    );
+    const users = await attachCategoriesToUsers(result.rows);
+
+    // One column per category-specific field (height, shoe size, equipment...) found in the data.
+    const customKeys = [];
+    for (const u of users) {
+      const fields = u.custom_fields && typeof u.custom_fields === 'object' ? u.custom_fields : {};
+      for (const key of Object.keys(fields)) {
+        if (!customKeys.includes(key)) customKeys.push(key);
+      }
+    }
+    customKeys.sort();
+    const prettyKey = (key) => key.replace(/[_-]+/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
+
+    const siteUrl = String(config.appUrl || '').replace(/\/+$/, '');
+    const columns = [
+      { header: 'Full Name', value: (r) => r.full_name },
+      { header: 'Professional Name', value: (r) => r.professional_name },
+      { header: 'Email', value: (r) => r.email },
+      { header: 'Phone', value: (r) => r.phone },
+      { header: 'WhatsApp', value: (r) => r.whatsapp },
+      { header: 'Show Numbers Publicly', value: (r) => !!r.show_numbers_public },
+      { header: 'Instagram', value: (r) => r.instagram },
+      { header: 'Website', value: (r) => r.website },
+      { header: 'Role', value: (r) => (r.role === 'brand' ? 'Client' : 'Creative / Talent') },
+      {
+        header: 'Categories',
+        value: (r) => (r.category_names && r.category_names.length ? r.category_names.join(', ') : r.category_name),
+      },
+      { header: 'Plan', value: (r) => (r.role === 'brand' ? '' : (r.membership === 'premium' ? 'Premium' : 'Starter')) },
+      { header: 'Approval Status', value: (r) => r.approval_status },
+      { header: 'Admin Note / Rejection Reason', value: (r) => r.approval_note },
+      { header: 'Reviewed At', value: (r) => r.reviewed_at },
+      { header: 'Verified', value: (r) => !!r.is_verified },
+      { header: 'Active', value: (r) => !!r.is_active },
+      { header: 'Public on Site', value: (r) => !!r.is_public },
+      { header: 'Country', value: (r) => r.country },
+      { header: 'City', value: (r) => r.city },
+      { header: 'Gender', value: (r) => r.gender },
+      { header: 'Age', value: (r) => r.age, type: 'Number' },
+      { header: 'Bio', value: (r) => r.bio },
+      { header: 'Has Profile Photo', value: (r) => !!String(r.profile_photo_url || '').trim() },
+      { header: 'Portfolio Images', value: (r) => r.portfolio_image_count || 0, type: 'Number' },
+      { header: 'Portfolio PDFs', value: (r) => r.portfolio_pdf_count || 0, type: 'Number' },
+      { header: 'Video Links', value: (r) => r.portfolio_video_count || 0, type: 'Number' },
+      {
+        header: 'Profile URL',
+        value: (r) => (r.role === 'member' && r.profile_id
+          ? `${siteUrl}${profilePublicPath(r.full_name, r.profile_id)}`
+          : ''),
+      },
+      ...customKeys.map((key) => ({
+        header: prettyKey(key),
+        value: (r) => (r.custom_fields && typeof r.custom_fields === 'object' ? r.custom_fields[key] : ''),
+      })),
+      { header: 'Joined', value: (r) => r.created_at },
+      { header: 'Last Login', value: (r) => r.last_login_at },
+      { header: 'User ID', value: (r) => r.id },
+    ];
+
+    const statusPart = approvalStatus && APPROVAL_STATUSES.includes(approvalStatus) ? `-${approvalStatus}` : '';
+    sendExcel(
+      res,
+      `bookd-users${statusPart}-${exportDateStamp()}.xls`,
+      buildExcelXml('Users', columns, users)
+    );
   } catch (err) {
     next(err);
   }
@@ -934,6 +1080,7 @@ module.exports = {
   createComplimentaryUser,
   deleteUser,
   exportClientsExcel,
+  exportUsersExcel,
   remindUserSubscription,
   endUserSubscription,
   republishUser,

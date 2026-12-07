@@ -411,3 +411,65 @@ a.view-btn {
   p { margin: 0; font-size: 0.85rem; opacity: 0.8; max-width: 640px; }
   @media (max-width: 700px) { flex-direction: column; align-items: flex-start; }
 }
+
+.export-btn {
+  padding: 12px 22px;
+  background: var(--surface);
+  border: none;
+  color: var(--text);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-size: 0.82rem;
+  cursor: pointer;
+  border-radius: var(--radius-md);
+  white-space: nowrap;
+  &:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
+}
+
+.portfolio-wait.is-complete { color: var(--acid-lime); }
+
+.reject-reason {
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+  color: var(--rose);
+  white-space: pre-line;
+}
+
+.reject-panel {
+  width: min(620px, 100%);
+
+  textarea {
+    width: 100%;
+    resize: vertical;
+    font: inherit;
+  }
+
+  label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+}
+
+.reject-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 14px;
+  font-size: 0.75rem;
+
+  > span {
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .chip {
+    text-align: left;
+    font-size: 0.72rem;
+  }
+}

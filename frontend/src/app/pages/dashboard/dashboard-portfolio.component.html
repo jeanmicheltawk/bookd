@@ -9,7 +9,12 @@
   <app-dashboard-nav />
 
   @if (setup.isMissing()) {
-    <p class="pending-banner">Add your work here, and add a profile photo on Profile. A profile photo is mandatory. An admin can accept or reject you after both are in. It stays private until you're accepted.</p>
+    <p class="pending-banner">
+      Your application needs a profile photo and <strong>at least {{ setup.minImages }} images or 1 PDF</strong> in your portfolio before an admin can review it.
+      {{ setup.portfolioProgress() }}
+      @if (!setup.hasPhoto()) { Add your profile photo on Profile. }
+      It stays private until you're accepted.
+    </p>
   }
 
   <div class="upload-panel glass-panel">
@@ -18,12 +23,12 @@
       <input
         type="file"
         multiple
-        [accept]="isPremium() ? 'image/*,.pdf,application/pdf' : 'image/*'"
+        [accept]="caps().allowPdf ? 'image/*,.pdf,application/pdf' : 'image/*'"
         (change)="onFileSelected($event)"
         hidden
         [disabled]="uploading() || atFileLimit()"
       />
-      {{ uploading() ? (uploadStatus() || 'Uploading...') : (isPremium() ? '+ Upload Images / PDF' : '+ Upload Images') }}
+      {{ uploading() ? (uploadStatus() || 'Uploading...') : (caps().allowPdf ? '+ Upload Images / PDF' : '+ Upload Images') }}
     </label>
   </div>
   <div class="upload-panel glass-panel">
@@ -46,11 +51,11 @@
     </button>
   </div>
   <p class="upload-meta">
-    {{ fileCount() }} / {{ fileLimit() }} {{ isPremium() ? 'images/PDFs' : 'images' }}
+    {{ fileCount() }} / {{ fileLimit() }} {{ caps().allowPdf ? 'images/PDFs' : 'images' }}
     <span> · {{ linkCount() }} / {{ linkLimit() }} video links</span>
     <span> · {{ isPremium() ? 'Premium plan' : 'Starter plan' }}</span>
     <span> · Select multiple images at once</span>
-    @if (isPremium()) {
+    @if (caps().allowPdf) {
       <span> · PDFs must be 40MB or less — compress larger files first</span>
     }
     @if (!isPremium() && (atFileLimit() || atLinkLimit()) && !auth.isComplimentary()) {
