@@ -30,7 +30,7 @@
           </p>
         } @else if (setup.isMissing()) {
           <p>
-            Thanks for applying to BOOK'D HAUS. Before an admin can accept or reject you, open Portfolio and add your work, and add a profile photo on Profile. A profile photo is mandatory.
+            Thanks for applying to BOOK'D HAUS. Before an admin can review you, add a profile photo on Profile and at least {{ setup.minImages }} images or 1 PDF in Portfolio. {{ setup.portfolioProgress() }}
             You'll get an email when a decision is made (check spam/junk too). Nothing goes live until you're accepted.
           </p>
           <div class="pending-actions">

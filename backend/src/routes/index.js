@@ -207,6 +207,7 @@ router.post('/payments/whish/sync', authenticate, payments.syncMyWhishPayment);
 
 // Admin users
 router.get('/admin/clients/export', ...admin, adminUsers.exportClientsExcel);
+router.get('/admin/users/export', ...admin, adminUsers.exportUsersExcel);
 router.get('/admin/users', ...admin, adminUsers.listUsers);
 router.post('/admin/users', ...admin, adminUsers.createComplimentaryUser);
 router.post('/admin/users/republish-hidden', ...admin, adminUsers.republishAllHidden);

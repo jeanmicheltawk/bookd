@@ -20,7 +20,7 @@ interface DashNavItem {
       <div class="dash-notices">
         @if (setup.isMissing()) {
           <div class="dash-notice dash-notice--portfolio">
-            <p>Fill your portfolio and add a profile photo. A profile photo is mandatory. An admin can accept or reject you after both are in.</p>
+            <p>Your application is incomplete: add a profile photo and at least {{ setup.minImages }} portfolio images or 1 PDF. An admin can only review you after both are in. {{ setup.portfolioProgress() }}</p>
             <span class="dash-notice__links">
               <a routerLink="/dashboard/portfolio">Portfolio</a>
               <a routerLink="/dashboard/settings">Profile photo</a>

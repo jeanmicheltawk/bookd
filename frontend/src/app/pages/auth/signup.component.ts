@@ -141,6 +141,10 @@ export class SignupComponent implements OnInit {
     whatsapp: '',
   };
 
+  /** Creative must tick the "Important: Profile Approval" notice before submitting. */
+  approvalAck = false;
+  approvalAckError = signal(false);
+
   talentConfirm = '';
   clientConfirm = '';
   loading = signal(false);
@@ -477,6 +481,12 @@ export class SignupComponent implements OnInit {
     const customError = this.validateCustomFields();
     if (customError) {
       this.error.set(customError);
+      return;
+    }
+
+    if (!this.approvalAck) {
+      this.approvalAckError.set(true);
+      this.error.set('Please read and accept the Profile Approval notice before submitting.');
       return;
     }
 

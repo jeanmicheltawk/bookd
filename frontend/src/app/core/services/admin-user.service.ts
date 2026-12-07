@@ -46,6 +46,8 @@ export interface AdminUser {
   payment_status?: string | null;
   payment_reference?: string | null;
   portfolio_count?: number;
+  portfolio_image_count?: number;
+  portfolio_pdf_count?: number;
   custom_fields?: Record<string, string>;
 }
 
@@ -145,5 +147,10 @@ export class AdminUserService {
 
   exportClientsExcel() {
     return this.api.getBlob('/admin/clients/export');
+  }
+
+  /** Every creator with full profile data as an Excel sheet. Optional approval_status filter. */
+  exportUsersExcel(params?: { approval_status?: string; role?: 'member' | 'brand' | 'all' }) {
+    return this.api.getBlob('/admin/users/export', params);
   }
 }

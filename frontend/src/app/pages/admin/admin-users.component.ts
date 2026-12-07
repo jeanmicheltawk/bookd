@@ -24,6 +24,7 @@ import { toGenderValue } from '../../core/utils/gender';
 import { subscriptionStatusLabel, membershipLabel, isComplimentaryMember } from '../../core/utils/subscription';
 import { profileRouterLink } from '../../core/utils/profile-url';
 import { PAYMENTS_ENABLED } from '../../core/utils/billing';
+import { MIN_APPLICATION_IMAGES } from '../../core/utils/portfolio-limit';
 
 /** Status chips on the users page. 'payment_hidden' = was public, plan ran out, now hidden. */
 type UserFilter = ApprovalStatus | 'all' | 'paid_pending' | 'payment_hidden';
@@ -85,6 +86,18 @@ export class AdminUsersComponent implements OnInit {
   /** Payments are off for now (core/utils/billing.ts) — free signup, admin approval only. */
   readonly paymentsEnabled = PAYMENTS_ENABLED;
   bulkSaving = signal(false);
+  exporting = signal(false);
+
+  /** Reject dialog: the reason is optional and is emailed to the member if given. */
+  rejectingUser = signal<AdminUser | null>(null);
+  rejectReason = '';
+  readonly rejectReasonPresets = [
+    'Profile contains personal photos only, not professional creative work.',
+    'Portfolio content is unrelated to the selected category.',
+    'Portfolio images are low quality — please upload your best professional work.',
+    'Not enough portfolio work yet — please reapply once you have more.',
+  ];
+  readonly minApplicationImages = MIN_APPLICATION_IMAGES;
 
   statusFilters: Array<{ id: UserFilter; label: string }> = PAYMENTS_ENABLED
     ? [
@@ -480,8 +493,18 @@ export class AdminUsersComponent implements OnInit {
       });
   }
 
+  /** Self-signup applicants need a profile photo + 5 images or 1 PDF before they can be approved. */
+  applicationComplete(user: AdminUser): boolean {
+    if (user.role !== 'member') return true;
+    const photo = !!(user.profile_photo_url || '').trim();
+    const images = user.portfolio_image_count ?? 0;
+    const pdfs = user.portfolio_pdf_count ?? 0;
+    return photo && (images >= MIN_APPLICATION_IMAGES || pdfs >= 1);
+  }
+
   canApprove(user: AdminUser): boolean {
     if (user.role !== 'member') return true;
+    if (!this.applicationComplete(user)) return false;
     if (this.isComplimentary(user)) return true;
     if (user.membership !== 'basic' && user.membership !== 'premium') return true;
     return !!user.payment_confirmed;
@@ -500,14 +523,22 @@ export class AdminUsersComponent implements OnInit {
     return !!status && status !== 'none' && status !== 'complimentary';
   }
 
-  setApproval(user: AdminUser, approval_status: ApprovalStatus): void {
+  setApproval(user: AdminUser, approval_status: ApprovalStatus, approval_note?: string | null): void {
+    if (approval_status === 'approved' && !this.applicationComplete(user)) {
+      this.listError.set(
+        `This application is incomplete — it needs a profile photo and at least ${MIN_APPLICATION_IMAGES} images or 1 PDF.`,
+      );
+      return;
+    }
     if (approval_status === 'approved' && !this.canApprove(user)) {
       this.listError.set("Confirm this member's card payment before approving their profile.");
       return;
     }
     this.savingId.set(user.id);
     this.listError.set('');
-    this.usersApi.update(user.id, { approval_status }).subscribe({
+    // Approving clears any old rejection reason; rejecting stores the (optional) reason.
+    const note = approval_status === 'rejected' ? (approval_note?.trim() || null) : null;
+    this.usersApi.update(user.id, { approval_status, approval_note: note }).subscribe({
       next: (updated) => {
         this.savingId.set(null);
         if (this.activeStatus() === 'all') {
@@ -519,6 +550,52 @@ export class AdminUsersComponent implements OnInit {
       error: (err) => {
         this.savingId.set(null);
         this.listError.set(err?.error?.error || 'Could not update approval.');
+      },
+    });
+  }
+
+  openReject(user: AdminUser): void {
+    this.rejectReason = '';
+    this.rejectingUser.set(user);
+  }
+
+  closeReject(): void {
+    this.rejectingUser.set(null);
+    this.rejectReason = '';
+  }
+
+  useRejectPreset(text: string): void {
+    this.rejectReason = this.rejectReason.trim() ? `${this.rejectReason.trim()}\n${text}` : text;
+  }
+
+  confirmReject(): void {
+    const user = this.rejectingUser();
+    if (!user) return;
+    const reason = this.rejectReason;
+    this.closeReject();
+    this.setApproval(user, 'rejected', reason);
+  }
+
+  /** Downloads every creator (respecting the current status chip) with full profile data. */
+  exportExcel(): void {
+    if (this.exporting()) return;
+    const status = this.activeStatus();
+    const approval_status = status === 'pending' || status === 'approved' || status === 'rejected' ? status : undefined;
+    this.exporting.set(true);
+    this.listError.set('');
+    this.usersApi.exportUsersExcel({ approval_status }).subscribe({
+      next: (blob) => {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `bookd-users${approval_status ? '-' + approval_status : ''}-${new Date().toISOString().slice(0, 10)}.xls`;
+        a.click();
+        window.URL.revokeObjectURL(url);
+        this.exporting.set(false);
+      },
+      error: () => {
+        this.exporting.set(false);
+        this.listError.set('Could not export users. Try again.');
       },
     });
   }

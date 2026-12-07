@@ -14,12 +14,43 @@ export interface PortfolioCaps {
   allowPdf: boolean;
 }
 
-export function portfolioCapsFor(membership?: Membership | string | null): PortfolioCaps {
+/**
+ * @param applying true while the creator's application is still pending. Applicants may
+ * upload a PDF on any plan, because one PDF is enough to meet the application requirement.
+ */
+export function portfolioCapsFor(membership?: Membership | string | null, applying = false): PortfolioCaps {
   if (membership === 'premium') {
     return { files: PREMIUM_FILE_LIMIT, links: PREMIUM_LINK_LIMIT, allowPdf: true };
   }
-  return { files: STARTER_FILE_LIMIT, links: STARTER_LINK_LIMIT, allowPdf: false };
+  return { files: STARTER_FILE_LIMIT, links: STARTER_LINK_LIMIT, allowPdf: applying };
 }
+
+/** Application requirement: at least this many portfolio images, OR at least one PDF. */
+export const MIN_APPLICATION_IMAGES = 5;
+export const MIN_APPLICATION_PDFS = 1;
+
+export interface PortfolioRequirement {
+  images: number;
+  pdfs: number;
+  met: boolean;
+  imagesNeeded: number;
+}
+
+export function portfolioRequirement(
+  items: ReadonlyArray<{ media_type?: string; url?: string | null }>,
+): PortfolioRequirement {
+  let images = 0;
+  let pdfs = 0;
+  for (const item of items) {
+    if (isPortfolioPdf(item)) pdfs += 1;
+    else if (item.media_type !== 'video') images += 1;
+  }
+  const met = images >= MIN_APPLICATION_IMAGES || pdfs >= MIN_APPLICATION_PDFS;
+  return { images, pdfs, met, imagesNeeded: Math.max(0, MIN_APPLICATION_IMAGES - images) };
+}
+
+export const PORTFOLIO_REQUIREMENT_TEXT =
+  `at least ${MIN_APPLICATION_IMAGES} images or 1 PDF`;
 
 export function isPortfolioPdf(item: { media_type?: string; url?: string | null }): boolean {
   if (item.media_type === 'pdf') return true;

@@ -350,7 +350,7 @@ async function login(req, res, next) {
     const { email, password } = req.body;
     await expireOverdueSubscriptions();
     const result = await query(
-      `SELECT u.id, u.email, u.password_hash, u.role, u.membership, u.is_verified, u.is_active, u.approval_status,
+      `SELECT u.id, u.email, u.password_hash, u.role, u.membership, u.is_verified, u.is_active, u.approval_status, u.approval_note,
               u.last_login_at, u.is_complimentary, u.membership_started_at, u.membership_trial_ends_at, u.membership_ends_at,
               p.id AS profile_id, p.full_name, p.professional_name, p.profile_photo_url,
               p.custom_url, c.slug AS category_slug, c.name AS category_name
@@ -368,8 +368,11 @@ async function login(req, res, next) {
 
     if (user.role !== 'admin') {
       if (user.approval_status === 'rejected') {
+        const reason = String(user.approval_note || '').trim();
         return res.status(403).json({
-          error: 'Your application was not approved. Contact support if you think this is a mistake.',
+          error: reason
+            ? `Your application was not approved. Reason: ${reason} — Contact support if you have questions.`
+            : 'Your application was not approved. Contact support if you think this is a mistake.',
         });
       }
       if (user.approval_status !== 'approved' && user.approval_status !== 'pending') {
@@ -382,6 +385,7 @@ async function login(req, res, next) {
     delete user.password_hash;
     delete user.is_active;
     delete user.last_login_at;
+    delete user.approval_note;
     const payloadUser = withSubscription(user);
     const tokens = signTokens(payloadUser);
     res.json({ user: payloadUser, first_login: firstLogin, ...tokens });

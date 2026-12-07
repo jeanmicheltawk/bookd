@@ -15,6 +15,9 @@
         }
       </p>
     </div>
+    <button type="button" class="export-btn" [disabled]="exporting()" (click)="exportExcel()">
+      {{ exporting() ? 'Exporting...' : (activeStatus() === 'pending' || activeStatus() === 'approved' || activeStatus() === 'rejected' ? '⬇ Export ' + activeStatus() + ' (Excel)' : '⬇ Export all users (Excel)') }}
+    </button>
   </div>
 
   @if (listError()) {
@@ -75,18 +78,23 @@
             </span>
             <p>{{ u.bio || 'No bio provided.' }}</p>
             @if (u.role === 'member' && u.approval_status === 'pending') {
-              <p class="portfolio-wait">
-                @if ((u.portfolio_count || 0) > 0) {
-                  Portfolio filled ({{ u.portfolio_count }} {{ u.portfolio_count === 1 ? 'piece' : 'pieces' }}).
+              <p class="portfolio-wait" [class.is-complete]="applicationComplete(u)">
+                {{ u.portfolio_image_count || 0 }} image{{ u.portfolio_image_count === 1 ? '' : 's' }}
+                · {{ u.portfolio_pdf_count || 0 }} PDF{{ u.portfolio_pdf_count === 1 ? '' : 's' }}
+                @if ((u.portfolio_image_count || 0) >= minApplicationImages || (u.portfolio_pdf_count || 0) >= 1) {
+                  — portfolio requirement met.
                 } @else {
-                  Portfolio not filled yet.
+                  — needs {{ minApplicationImages }} images or 1 PDF.
                 }
                 @if (u.profile_photo_url) {
                   Profile photo added.
                 } @else {
-                  Profile photo missing — it is mandatory before you accept or reject.
+                  Profile photo missing.
                 }
               </p>
+            }
+            @if (u.approval_status === 'rejected' && u.approval_note) {
+              <p class="reject-reason"><strong>Rejection reason:</strong> {{ u.approval_note }}</p>
             }
             @if (u.subscription && u.subscription.status !== 'none' && u.subscription.status !== 'complimentary') {
               <div class="sub-line">
@@ -152,10 +160,12 @@
               >
                 Approve
               </button>
-              @if (!canApprove(u)) {
+              @if (!applicationComplete(u)) {
+                <span class="pay-wait">Incomplete application</span>
+              } @else if (!canApprove(u)) {
                 <span class="pay-wait">Confirm card first</span>
               }
-              <button type="button" class="reject-btn" [disabled]="savingId() === u.id" (click)="setApproval(u, 'rejected')">Reject</button>
+              <button type="button" class="reject-btn" [disabled]="savingId() === u.id" (click)="openReject(u)">Reject</button>
             } @else if (u.approval_status === 'rejected' && (!paymentsEnabled || !isComplimentary(u))) {
               <button
                 type="button"
@@ -165,7 +175,9 @@
               >
                 Approve
               </button>
-              @if (!canApprove(u)) {
+              @if (!applicationComplete(u)) {
+                <span class="pay-wait">Incomplete application</span>
+              } @else if (!canApprove(u)) {
                 <span class="pay-wait">Confirm card first</span>
               }
             } @else if (u.role !== 'admin') {
@@ -177,7 +189,7 @@
                 {{ u.is_active ? 'Active' : 'Suspended' }}
               </button>
               @if (!paymentsEnabled || !isComplimentary(u)) {
-                <button type="button" class="reject-btn" [disabled]="savingId() === u.id" (click)="setApproval(u, 'rejected')">Reject</button>
+                <button type="button" class="reject-btn" [disabled]="savingId() === u.id" (click)="openReject(u)">Reject</button>
               }
             }
 
@@ -395,6 +407,50 @@
           </button>
         </div>
       </form>
+    </div>
+  </div>
+}
+
+@if (rejectingUser(); as ru) {
+  <div class="edit-overlay" (click)="closeReject()">
+    <div class="edit-panel reject-panel glass-panel" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="edit-panel__head">
+        <div>
+          <span class="eyebrow">REJECT APPLICATION</span>
+          <h2>Reject {{ ru.professional_name || ru.full_name || ru.email }}?</h2>
+          <p class="edit-panel__hint">
+            Their profile stays hidden. Adding a reason is optional — if you write one, it is included in the email and
+            notification they receive, and shown if they try to log in.
+          </p>
+        </div>
+        <button type="button" class="close-btn" (click)="closeReject()">Close</button>
+      </div>
+
+      <div class="form-field">
+        <label for="rejectReason">Reason for rejection (optional)</label>
+        <textarea
+          id="rejectReason"
+          name="rejectReason"
+          rows="4"
+          maxlength="1000"
+          [(ngModel)]="rejectReason"
+          placeholder="e.g. Your portfolio only contains personal photos. Please upload your professional work and apply again."
+        ></textarea>
+      </div>
+
+      <div class="reject-presets">
+        <span>Quick reasons:</span>
+        @for (preset of rejectReasonPresets; track preset) {
+          <button type="button" class="chip" (click)="useRejectPreset(preset)">{{ preset }}</button>
+        }
+      </div>
+
+      <div class="edit-actions">
+        <button type="button" class="cancel-btn" (click)="closeReject()">Cancel</button>
+        <button type="button" class="reject-btn" [disabled]="savingId() === ru.id" (click)="confirmReject()">
+          {{ rejectReason.trim() ? 'Reject & send reason' : 'Reject without reason' }}
+        </button>
+      </div>
     </div>
   </div>
 }
