@@ -29,6 +29,8 @@ import {
   STARTER_FILE_LIMIT,
   STARTER_LINK_LIMIT,
 } from '../../core/utils/portfolio-limit';
+import { TERMS_VERSION } from '../../core/content/terms';
+import { TermsContentComponent } from '../../shared/components/terms-content/terms-content.component';
 
 interface PlanCompareRow {
   label: string;
@@ -73,7 +75,7 @@ interface TalentFormModel {
 @Component({
   selector: 'app-signup',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, AnimatedButtonComponent, SelectComponent, WhishPayInstructionsComponent],
+  imports: [CommonModule, FormsModule, RouterLink, AnimatedButtonComponent, SelectComponent, WhishPayInstructionsComponent, TermsContentComponent],
   templateUrl: './signup.component.html',
   styleUrl: './signup.component.scss',
 })
@@ -144,6 +146,11 @@ export class SignupComponent implements OnInit {
   /** Creative must tick the "Important: Profile Approval" notice before submitting. */
   approvalAck = false;
   approvalAckError = signal(false);
+
+  /** Both signup forms require ticking "I agree to the Terms & Conditions". */
+  clientTermsAccepted = false;
+  talentTermsAccepted = false;
+  termsError = signal(false);
 
   talentConfirm = '';
   clientConfirm = '';
@@ -400,8 +407,15 @@ export class SignupComponent implements OnInit {
       this.error.set('Please fill in all required fields.');
       return;
     }
+    if (!this.clientTermsAccepted) {
+      this.termsError.set(true);
+      this.error.set('Please read and accept the Terms & Conditions to create your account.');
+      return;
+    }
 
     this.register({
+      acceptTerms: true,
+      termsVersion: TERMS_VERSION,
       fullName: this.client.fullName.trim(),
       professionalName: this.client.fullName.trim(),
       email: this.client.email.trim(),
@@ -484,6 +498,12 @@ export class SignupComponent implements OnInit {
       return;
     }
 
+    if (!this.talentTermsAccepted) {
+      this.termsError.set(true);
+      this.error.set('Please read and accept the Terms & Conditions before submitting.');
+      return;
+    }
+
     if (!this.approvalAck) {
       this.approvalAckError.set(true);
       this.error.set('Please read and accept the Profile Approval notice before submitting.');
@@ -497,6 +517,8 @@ export class SignupComponent implements OnInit {
         : Number(ageValue);
 
     this.register({
+      acceptTerms: true,
+      termsVersion: TERMS_VERSION,
       fullName: this.talent.fullName,
       professionalName: this.talent.professionalName || this.talent.fullName,
       email: this.talent.email,

@@ -79,6 +79,11 @@ export const routes: Routes = [
         title: "About — BOOK'D HAUS",
       },
       {
+        path: 'terms',
+        loadComponent: () => import('./pages/terms/terms.component').then((m) => m.TermsComponent),
+        title: "Terms & Conditions — BOOK'D HAUS",
+      },
+      {
         path: 'contact',
         loadComponent: () => import('./pages/contact/contact.component').then((m) => m.ContactComponent),
         title: "Contact — BOOK'D HAUS",
