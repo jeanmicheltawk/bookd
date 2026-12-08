@@ -30,6 +30,9 @@ export interface RegisterPayload {
   gender?: string;
   age?: number;
   customFields?: Record<string, string>;
+  /** Must be true — the user ticked "I agree to the Terms & Conditions". */
+  acceptTerms?: boolean;
+  termsVersion?: string;
 }
 
 export interface RegisterResponse {

@@ -51,6 +51,10 @@ function isBrandSignup(_value, { req }) {
 }
 
 const registerValidators = [
+  body('acceptTerms')
+    .custom((value) => value === true || value === 'true')
+    .withMessage('You must accept the Terms & Conditions to create an account.'),
+  body('termsVersion').optional({ values: 'falsy' }).isString().isLength({ max: 40 }),
   body('email').isEmail().withMessage('Valid email required'),
   body('password').isLength({ min: 6 }).withMessage('Password min 6 chars'),
   body('fullName').trim().notEmpty().withMessage('Full name required'),
@@ -209,10 +213,12 @@ async function register(req, res, next) {
 
     const hash = await bcrypt.hash(password, 12);
     const userRes = await query(
-      `INSERT INTO users (email, password_hash, role, membership, approval_status, is_active)
-       VALUES ($1, $2, $3, $4, $5, TRUE)
+      `INSERT INTO users (email, password_hash, role, membership, approval_status, is_active,
+                          terms_accepted_at, terms_version)
+       VALUES ($1, $2, $3, $4, $5, TRUE, NOW(), $6)
        RETURNING id, email, role, membership, is_verified, approval_status`,
-      [email.toLowerCase(), hash, userRole, membership, approvalStatus]
+      [email.toLowerCase(), hash, userRole, membership, approvalStatus,
+        String(req.body.termsVersion || '').trim().slice(0, 40) || null]
     );
     const user = userRes.rows[0];
 

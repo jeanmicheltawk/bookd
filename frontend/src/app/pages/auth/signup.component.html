@@ -156,6 +156,25 @@
           </div>
         </div>
 
+        <div class="terms-accept" [class.terms-accept--error]="termsError() && !clientTermsAccepted">
+          <div class="terms-accept__head">
+            <span>Terms &amp; Conditions</span>
+            <a routerLink="/terms" target="_blank" rel="noopener">Open full page ↗</a>
+          </div>
+          <div class="terms-accept__box" tabindex="0" aria-label="Terms and Conditions">
+            <app-terms-content [compact]="true" />
+          </div>
+          <label class="terms-accept__check">
+            <input
+              type="checkbox"
+              name="clientTermsAccepted"
+              [(ngModel)]="clientTermsAccepted"
+              (ngModelChange)="termsError.set(false)"
+            />
+            <span>I have read and agree to the BOOK'D <a routerLink="/terms" target="_blank" rel="noopener">Terms &amp; Conditions</a>.</span>
+          </label>
+        </div>
+
         @if (error()) { <p class="auth-error">{{ error() }}</p> }
 
         <button type="submit" class="apply-submit" [disabled]="loading()">
@@ -370,6 +389,25 @@
         <div class="form-field">
           <label>Bio / About you *</label>
           <textarea name="talentBio" [(ngModel)]="talent.bio" required rows="4" placeholder="Tell brands and creatives who you are..."></textarea>
+        </div>
+
+        <div class="terms-accept" [class.terms-accept--error]="termsError() && !talentTermsAccepted">
+          <div class="terms-accept__head">
+            <span>Terms &amp; Conditions</span>
+            <a routerLink="/terms" target="_blank" rel="noopener">Open full page ↗</a>
+          </div>
+          <div class="terms-accept__box" tabindex="0" aria-label="Terms and Conditions">
+            <app-terms-content [compact]="true" />
+          </div>
+          <label class="terms-accept__check">
+            <input
+              type="checkbox"
+              name="talentTermsAccepted"
+              [(ngModel)]="talentTermsAccepted"
+              (ngModelChange)="termsError.set(false)"
+            />
+            <span>I have read and agree to the BOOK'D <a routerLink="/terms" target="_blank" rel="noopener">Terms &amp; Conditions</a>.</span>
+          </label>
         </div>
 
         <label class="approval-ack" [class.approval-ack--error]="approvalAckError()">

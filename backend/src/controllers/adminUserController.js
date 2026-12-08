@@ -992,6 +992,8 @@ async function exportUsersExcel(req, res, next) {
     const result = await query(
       `SELECT ${USER_SELECT},
          p.show_numbers_public,
+         u.terms_accepted_at,
+         u.terms_version,
          (
            SELECT COUNT(*)::int FROM portfolio_items pi
            WHERE pi.profile_id = p.id AND pi.media_type = 'video'
@@ -1057,6 +1059,8 @@ async function exportUsersExcel(req, res, next) {
         header: prettyKey(key),
         value: (r) => (r.custom_fields && typeof r.custom_fields === 'object' ? r.custom_fields[key] : ''),
       })),
+      { header: 'Terms Accepted At', value: (r) => r.terms_accepted_at },
+      { header: 'Terms Version', value: (r) => r.terms_version },
       { header: 'Joined', value: (r) => r.created_at },
       { header: 'Last Login', value: (r) => r.last_login_at },
       { header: 'User ID', value: (r) => r.id },

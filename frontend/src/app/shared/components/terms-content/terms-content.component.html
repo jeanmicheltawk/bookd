@@ -1,0 +1,32 @@
+<div class="terms" [class.terms--compact]="compact()">
+  <p class="terms__meta">
+    <strong>Effective date:</strong> {{ effectiveDate }} · <strong>Platform:</strong> BOOK'D (BK'D)
+  </p>
+
+  @if (showToc()) {
+    <nav class="terms__toc" aria-label="Contents">
+      <ol>
+        @for (s of sections; track s.number) {
+          <li><a [href]="'#' + anchor(s.number)" (click)="scrollTo($event, s.number)">{{ s.title }}</a></li>
+        }
+      </ol>
+    </nav>
+  }
+
+  @for (s of sections; track s.number) {
+    <section class="terms__section" [id]="anchor(s.number)">
+      <h3>{{ s.number }}. {{ s.title }}</h3>
+      @for (b of s.blocks; track $index) {
+        @if (b.type === 'p') {
+          <p>{{ b.text }}</p>
+        } @else {
+          <ul>
+            @for (item of b.items; track $index) {
+              <li>{{ item }}</li>
+            }
+          </ul>
+        }
+      }
+    </section>
+  }
+</div>

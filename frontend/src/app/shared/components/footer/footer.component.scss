@@ -94,3 +94,5 @@
     color: var(--text);
   }
 }
+
+.footer__bottom a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
